@@ -2661,9 +2661,9 @@
         if (speed > lv) speed = Math.max(lv, speed - MS * 0.5 * dt);
         speed = Math.max(0, Math.min(MS * vms(), speed));
       }
-      px += dt * 2 * sp * st * (0.9 - sn * 0.25) * (1 - 0.3 * sp);
+      px += dt * akTurn(dt, sp);
       speed = Math.max(0, speed - Math.min(MS * 0.12, Math.abs(curve(base)) * sp * sp * MS * 0.03) * dt);
-      px -= dt * 2 * sp * sp * curve(base) * (0.3 + rn * 0.1 + sn * 0.12);
+      px -= dt * 2 * sp * sp * curve(base) * (0.16 + rn * 0.08 + sn * 0.1);
       px = Math.max(-2.2, Math.min(2.2, px));
       pos += (rev ? -1 : 1) * speed * dt;
       if (pos < route.start + SL * 3) {
@@ -3016,6 +3016,9 @@
   const MINE = (t) => t === "emektar" || t === "tosba" || t === "canavar";
   /* oyuncunun görünüşü her sahnede aynı */
   const akMe = (o) => Object.assign({ f: ZCH.g === "f" ? 1 : 0, hs: ZCH.hs || "s", sk: ZCH.skin || "#e0ac7e", c: ZCH.shirt || "#2f6fb0", h: ZCH.hair || "#2e211a" }, o);
+  let akTurn = () => 0;
+  const AKT1 = { yaw: 0, roll: 0, rv: 0, pitch: 0, cam: 0, lat: 0, slip: 0 };
+  let AKH = 0;
   let akBoard = null,
     akSmoke = null;
   let akPh = () => 4,
@@ -3123,7 +3126,8 @@
     x.globalCompositeOperation = g0;
   }
   function akYaw(X, big) {
-    return big ? Math.max(-3, Math.min(3, Math.round(st * 1.7))) : Math.max(-4, Math.min(4, Math.round(((X - W / 2) / W) * 7)));
+    /* büyük araç 4 derecelik adımlarla döner; trafik yolun yönüne bakar */
+    return big ? Math.max(-4, Math.min(4, Math.round((-AKT1.yaw / 0.13) * 2) / 2)) : Math.max(-5, Math.min(5, Math.round(((X - W / 2) / W) * 7 - AKH / 0.13)));
   }
   function akDv(X, Y, w0, t, col, br, sg, flat3) {
     AKD = false;
@@ -3134,11 +3138,14 @@
       pt = MINE(t) ? akMod() : big ? PT | 0 : 0;
     let y = flat3 ? 0 : AKM ? 0 : akYaw(X, big),
       o = null;
-    if (MINE(t) && big && !(akLast && akLast[0] === t)) a.frame(4, NF > 0.5); /* kendi araban ilk karede hazır */
+    if (MINE(t) && big) a.frame(akLast && akLast[0] === t ? 2 : 4, NF > 0.5); /* kendi araban ilk karede hazır */
     for (;;) {
       o = a.vehicle(t, col, FRONT, y, pt, big);
       if (o || !y) break;
-      y -= Math.sign(y);
+      if (big) {
+        if (akLast && akLast[0] === t && !FRONT) break;
+        y = 0;
+      } else y -= Math.sign(y);
     }
     /* yeni görünüş hazırlanana kadar son hazır Emektar çizilir */
     if (MINE(t) && big && !FRONT) {
@@ -3389,7 +3396,7 @@
         if (off && k > 12) akEmit(sn > 0.2 ? "snowp" : "dust", X, Y, w, Math.min(0.8, k / 70), 1, sd * 0.3);
         else if (sn > 0.25 && k > 35) akEmit("snowp", X, Y, w, 0.3, 1, sd * 0.2);
         else if (rn > 0.25 && k > 35) akEmit("spray", X, Y, w, 0.65, 1, sd * 0.3);
-        if (!off && ((keys.dn && k > 70 && rn < 0.3) || (ZQ.hb && k > 20))) akEmit("smoke", X, Y, w, 0.7, 1, sd * 0.2);
+        if (!off && ((keys.dn && k > 70 && rn < 0.3) || (ZQ.hb && k > 20) || AKT1.slip > 0.45)) akEmit("smoke", X, Y, w, 0.7, 1, sd * 0.2);
         if (nitro > 0) akEmit("fire", cx0 + sd * w * 0.2, cy - w * 0.08, w, 0.8);
       }
     }
@@ -4195,7 +4202,7 @@
     cx.fillStyle = mix(BC[bio(base + D)] || BC[1], [12, 34, 26], nf * 0.9);
     cx.fillRect(0, H / 2, W, H / 2);
     let x = 0,
-      dx = -curve(base) * fr,
+      dx = -curve(base) * fr - (foot ? 0 : AKT1.cam * 428),
       maxy = H;
     segs.length = 0;
     for (let n = 0; n < D; n++) {
@@ -4205,7 +4212,7 @@
         b = pr((i + 1) * SL - cz, Y(i + 1) - camY, cxe0 - x - dx);
       x += dx;
       dx += c;
-      const s = { a, b, i, vis: false, clip: maxy };
+      const s = { a, b, i, vis: false, clip: maxy, h: x };
       segs.push(s);
       if (i * SL - cz <= 1 || b.sy >= a.sy || b.sy >= maxy) continue;
       s.vis = true;
@@ -4425,6 +4432,7 @@
             cw = lerp(a.sw, b.sw, pc) * 0.26;
           clipped(s.clip, () => {
             EMF = c.em && !c.wreck ? 1 : 0;
+            AKH = n + 4 < segs.length ? Math.max(-0.5, Math.min(0.5, ((segs[n + 4].h - segs[n].h) / 4) * 0.02 + AKT1.cam * 0.6)) * (c.opp ? -1 : 1) : 0;
             FRONT = !!c.opp;
             DV = c.wreck ? 1 : c.dm ? c.dm / 100 : 0;
             DL = c.wreck ? ["bumper", "lampL", "lampR", "door", "mirror"] : c.lost || [];
@@ -4466,7 +4474,8 @@
         cx.translate(-W / 2, -H * cyf() - bob);
         hl2(pw);
         cx.restore();
-        cx.rotate(st * 0.03 * sp);
+        /* tekerler yerde kalır, gövde dışa yatar */
+        cx.transform(1, 0, AKT1.roll, 1 + AKT1.pitch, -Math.sin(AKT1.yaw) * pw * 0.5, 0);
         if (spin) {
           const u = spin.t / spin.d,
             e = 1 - Math.pow(1 - u, 2),
@@ -14030,7 +14039,7 @@
         if (ZQ.hb && kmh > 15) {
           speed = Math.max(0, speed - MS * 0.55 * dt);
           const d = Math.abs(st) > 0.1 ? sg || Math.sign(st) : ZQ.hbD || (ZQ.hbD = Math.random() < 0.5 ? -1 : 1);
-          px += d * dt * (kmh / 120) * 1.1;
+          px += d * dt * (kmh / 120) * 0.75;
           shake = Math.max(shake, 0.25);
           zOnce(
             "hbs",
@@ -19334,8 +19343,7 @@
             const ln = p0x > 0 ? (p0x > 0.54 ? 0.75 : 0.32) : p0x;
             if (sp > 0.1) px += (ln - px) * Math.min(1, dt * (X2.drv === 2 ? 0.4 : 0.8));
           }
-          /* düşük hızda direksiyon daha çevik */
-          if (steer > 0.05 && sp > 0.02 && sp < 0.5) px = Math.max(-2.2, Math.min(2.2, px + dt * st * (0.5 - sp) * 0.9 * Math.min(1, sp * 6)));
+          
           /* sollama serisi + kıl payı geçiş */
           CB2.t -= dt;
           CB2.pop -= dt;
@@ -19913,6 +19921,53 @@
       };
     }
     /* ---- çevrimdışı oynama + otomatik güncelleme (GitHub Pages sürümü) ---- */
+    const akUp = { st: window.AK_PWA && "serviceWorker" in navigator ? "ok" : "no", check: null };
+    {
+      /* menünün altında sürüm yazısı: dokununca hemen denetler */
+      const b = document.createElement("button"),
+        V0 = "v" + (window.AK_VER || "1") + " · " + (window.AK_DATE || "");
+      b.className = "ak-ver";
+      b.innerHTML = "<b></b><span></span><i></i>";
+      G.appendChild(b);
+      let tmp = "",
+        tT = 0;
+      setInterval(() => {
+        const m = G.dataset.s;
+        b.hidden = m !== "main" && m !== "pause";
+        if (b.hidden) return;
+        const off = !navigator.onLine,
+          s = tmp && performance.now() < tT ? tmp : akUp.st === "no" ? "no" : akUp.st === "ok" && off ? "off" : akUp.st,
+          T = { ok: ["Güncel", "Up to date"], off: ["Çevrimdışı", "Offline"], new: ["Yeni sürüm iniyor", "Downloading update"], rdy: ["Yeni sürüm hazır, açılıyor", "Update ready, opening"], chk: ["Denetleniyor", "Checking"], upd: ["Yeni güncellendi", "Just updated"], no: ["", ""] }[s];
+        b.dataset.u = s;
+        stx(b.children[0], Lz("Sürüm ", "Version ") + V0.slice(1));
+        stx(b.children[1], Lz(T[0], T[1]));
+      }, 200);
+      b.onclick = (e) => {
+        e.stopPropagation();
+        if (!akUp.check || akUp.st !== "ok") return;
+        tmp = "chk";
+        tT = performance.now() + 15000;
+        const t0 = performance.now();
+        akUp.check()
+          .catch(() => "off")
+          .then((r) =>
+            setTimeout(
+              () => {
+                tmp = r === "off" ? "off" : "";
+                tT = performance.now() + 2500;
+                if (r === "new") akUp.st = "new";
+              },
+              Math.max(0, 900 - (performance.now() - t0)),
+            ),
+          );
+      };
+      try {
+        const k = "akver",
+          o = localStorage.getItem(k);
+        if (o && o !== window.AK_VER) (tmp = "upd"), (tT = performance.now() + 25000);
+        localStorage.setItem(k, window.AK_VER);
+      } catch (e) {}
+    }
     if (window.AK_PWA && "serviceWorker" in navigator) {
       let need = false,
         had = !!navigator.serviceWorker.controller;
@@ -19931,16 +19986,28 @@
           return;
         }
         need = true;
+        akUp.st = "rdy";
         if (G.dataset.s) go();
         else toast(Lz("Yeni sürüm indi, ana menüye dönünce açılır", "New version downloaded, opens at the main menu"));
       });
       navigator.serviceWorker
-        .register("sw.js")
+        .register("sw.js", { updateViaCache: "none" })
         .then((r) => {
           const u = () => navigator.onLine && r.update().catch(() => {});
+          akUp.check = () => (navigator.onLine ? r.update().then(() => (r.installing || r.waiting ? "new" : "ok")) : Promise.resolve("off"));
+          const w = () => {
+            const n = r.installing;
+            if (!n || !had) return;
+            akUp.st = "new";
+            n.addEventListener("statechange", () => {
+              if (n.state === "redundant") akUp.st = "ok";
+            });
+          };
+          r.addEventListener("updatefound", w);
+          w();
           addEventListener("online", u);
           document.addEventListener("visibilitychange", () => !document.hidden && u());
-          setInterval(u, 18e5);
+          setInterval(u, 3e5);
           setInterval(go, 2000);
         })
         .catch(() => {});
@@ -24236,6 +24303,92 @@
       cx.fillStyle = "#1c2125";
       cx.fillRect(X - 0.05 * w, Y - 0.625 * w, 0.1 * w, 0.03 * w);
     };
+  }
+
+  /* ===== v89: gerçekçi dönüş: yönelme, savrulma, gövde yatması, sürüş sırasında bakış ===== */
+  {
+    const LAT = 6.5; /* yol yarı genişliği, metre */
+    let hd = 0,
+      hv = 0,
+      yv = 0,
+      sq = 0,
+      p1 = 0,
+      s1 = 0;
+    /* direksiyon -> burun açısı -> yanal hız. Burun önce döner, araba arkasından gelir. */
+    akTurn = (dt, sp) => {
+      const v = Math.max(0, sp) * 33.3,
+        cls = VT[vt].cls,
+        gr = ZQ.grip == null ? 1 : ZQ.grip,
+        off = px < -1.06 || px > 1.06,
+        mu = (off ? 4.2 : 8.2) * gr * (vt === "canavar" ? 1.12 : vt === "emektar" ? 0.92 : 1),
+        /* yavaşken teker açısı, hızlıyken tutunma sınırlar */
+        mx = v < 0.3 ? 0 : Math.min(0.5, (1.9 + v * 0.085 + (cls === 1 ? -0.6 : 0)) / Math.max(v, 3.2)) * (0.55 + 0.45 * gr),
+        tg = st * mx * (rev ? -1 : 1),
+        /* yay-sönüm: ağır araba geç cevap verir, bırakınca hafif salınıp düzelir */
+        w0 = (cls === 1 ? 3.4 : vt === "canavar" ? 7.4 : vt === "tosba" ? 6.4 : 5.6) * (0.7 + 0.3 * gr) * (0.55 + 0.45 * Math.min(1, v / 9)),
+        z = 0.74;
+      let ac = w0 * w0 * (tg - hd) - 2 * z * w0 * hv;
+      const lim1 = mu / Math.max(4, v);
+      ac = Math.max(-lim1 * 5, Math.min(lim1 * 5, ac));
+      hv += ac * dt;
+      hd += hv * dt;
+      if (v < 0.3) {
+        hd *= Math.max(0, 1 - dt * 6);
+        hv = 0;
+      }
+      /* viraj: tutunma aşılınca araba dışarı kayar, hız kaybeder, lastik bağırır */
+      const c = curve(Math.floor(pos / SL)),
+        lat = c * sp * sp * 3.3 + (hv * v) / 1.6,
+        ex = Math.max(0, Math.abs(c * sp * sp * 3.3) - mu * 0.86);
+      if (ex > 0) {
+        px -= Math.sign(c) * Math.min(0.34, ex * 0.075) * dt;
+        speed = Math.max(0, speed - speed * Math.min(0.2, ex * 0.035) * dt);
+      }
+      AKT1.lat += (lat - AKT1.lat) * Math.min(1, dt * 7);
+      AKT1.slip = Math.max(ex * 0.3, Math.max(0, Math.abs(AKT1.lat) - mu * 0.82) * 0.22, ZQ.hb && v > 5 ? 1 : 0);
+      sq -= dt;
+      if (AKT1.slip > 0.35 && v > 9 && sq <= 0 && rn < 0.5 && sn < 0.3) {
+        sq = 0.75;
+        if (window.__sfx) window.__sfx.sfx("skid", Math.min(0.42, 0.12 + AKT1.slip * 0.2), 0.86 + Math.min(0.25, v / 160));
+      }
+      return (Math.sin(hd) * v) / LAT;
+    };
+    {
+      const u0 = update;
+      update = function (dt) {
+        u0(dt);
+        if (dt <= 0) return;
+        const A = AKT1,
+          sp = Math.min(1.3, speed / MS),
+          v = sp * 33.3;
+        if (foot || fy) {
+          A.yaw = A.roll = A.pitch = A.cam = hd = hv = 0;
+          p1 = px;
+          s1 = speed;
+          return;
+        }
+        /* görünen burun açısı: gerçek yanal hareket + viraj + el freni savrulması */
+        const lv = ((px - p1) / dt) * LAT,
+          mv = v > 1.5 ? Math.atan2(Math.max(-9, Math.min(9, lv)), Math.max(v, 7)) : 0,
+          c = curve(Math.floor(pos / SL) + 5),
+          dr = ZQ.hb && v > 5 ? (Math.abs(st) > 0.1 ? Math.sign(st) : ZQ.hbD || 0) * 0.42 * Math.min(1, v / 18) : 0,
+          sl = -Math.sign(c) * -1 * Math.min(0.1, A.slip * 0.05),
+          ty = Math.max(-0.62, Math.min(0.62, hd * 0.75 + mv * 0.35 + c * 0.03 * Math.min(1, sp * 2.2) + dr + sl));
+        const k = 34;
+        yv += (k * (ty - A.yaw) - 2 * 0.8 * Math.sqrt(k) * yv) * dt;
+        A.yaw += yv * dt;
+        /* gövde: dönüşte dışa yatar, frende burnunu eğer, gazda kaldırır */
+        const soft = (vt === "canavar" ? 0.55 : vt === "tosba" ? 0.9 : 1.15) * (VT[vt].cls === 1 ? 1.3 : 1),
+          rt = Math.max(-0.1, Math.min(0.1, A.lat * 0.0085 * soft)),
+          ax = (speed - s1) / dt / MS;
+        A.rv += (62 * (rt - A.roll) - 2 * 0.38 * 7.9 * A.rv) * dt;
+        A.roll += A.rv * dt;
+        A.pitch += (Math.max(-0.03, Math.min(0.03, -ax * 0.055 * soft)) - A.pitch) * Math.min(1, dt * 6);
+        A.cam += ((camMode === 1 ? 1 : 0.42) * (hd * 0.8 + dr * 0.35 + mv * 0.2) - A.cam) * Math.min(1, dt * (camMode === 1 ? 9 : 4.5));
+        p1 = px;
+        s1 = speed;
+      };
+    }
   }
 
 

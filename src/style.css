@@ -3025,4 +3025,8 @@ html.rot90 #tg-g{width:calc(var(--vw)*100)!important;height:calc(var(--vh)*100)!
 #tg-g #tg-gp section button[data-c].f{background:#cfe0c2!important}#tg-g #tg-gp section button[data-c].t{background:var(--yel)!important}
 #tg-g .z3 .zr>span{width:64px}
 .ak-toast{transform:translate(-50%,calc(-100% - 60px))!important}.ak-toast.on{transform:translate(-50%,0)!important}
+/* sürüm yazısı */
+#tg-g .ak-ver{position:absolute;z-index:56;left:calc(var(--sl) + 14px);bottom:max(4px,calc(var(--sb) - 6px));display:flex;align-items:center;gap:7px;min-height:26px;padding:3px 0;margin:0;border:0;background:none!important;box-shadow:none!important;color:var(--br);font:600 13px/1 var(--f);touch-action:manipulation;letter-spacing:0;text-transform:none}
+#tg-g .ak-ver[hidden]{display:none!important}.ak-ver b{font-weight:700}.ak-ver span{opacity:.75}.ak-ver i{width:8px;height:8px;border-radius:50%;background:#2f9a57;order:-1}.ak-ver[data-u=off] i,.ak-ver[data-u=no] i{background:#a08c70}.ak-ver[data-u=new] i,.ak-ver[data-u=rdy] i,.ak-ver[data-u=chk] i{background:var(--or);animation:akvb .8s infinite alternate}@keyframes akvb{to{opacity:.25}}
+#tg-g[data-s=pause] .ak-ver{color:var(--cr)}
 :root.rot90{--sa-left:env(safe-area-inset-top,0px);--sa-right:env(safe-area-inset-bottom,0px);--sa-top:env(safe-area-inset-right,0px);--sa-bottom:env(safe-area-inset-left,0px)}
