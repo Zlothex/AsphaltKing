@@ -23,6 +23,9 @@ Ok tuşları veya WASD sürüş, H korna, U dörtlü, L far, V kamera, X el fren
 
 ## Son sürümde
 
+- Yolda canlı olaylar: sürü geçişi, jandarma kontrolü, yolda kalmış sürücü, plaka avı
+- Yedi bölgenin kendi yolu: viraj, tepe, bitki, tarla, ufuk ve hava bölgeye göre değişir
+- Ünlü geçitler: 14 gerçek köprü, tünel ve viyadük (Çanakkale 1915, Osmangazi, Zigana, Ovit, Bolu Dağı ve diğerleri)
 - 81 il turu: 01 Adana'dan başlar, plaka sırasıyla 81 Düzce'ye gider. Her ilde plaka dersi ve yerin bilgisi
 - Kavşaklarda gerçek 90 derece dönüş: yavaşla, direksiyonu çevir
 - Şehirler yanından geçince keşfedilir. Tamir, yıkama, mola ve kamp yolda anında olur
