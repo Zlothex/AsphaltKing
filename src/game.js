@@ -788,6 +788,7 @@
 
   const ALL = CT.map((c) => c[0]);
   const VT = {
+    canavar: { ms: 1.42, tank: 60, cons: 0.95, name: "Yerli Canavar", cls: 3 },
     tosba: { ms: 1.12, tank: 40, cons: 0.55, name: "Tosbağa", cls: 3 },
     emektar: { ms: 1.08, tank: 45, cons: 0.62, name: "Emektar", cls: 3 },
     sedan: { ms: 1.2, tank: 55, cons: 0.32, name: "Sedan", cls: 3 },
@@ -810,6 +811,7 @@
     PAYK = { 1: 5, 2: 2.5, 3: 1.2 };
   const CK = { G: "#1b2a38", K: "#111", W: "#f5f5f5", Y: "#f5c518", X: "#e53935", U: "#1e88e5", P: "#1565c0", O: "#fb8c00", b: "rgba(0,0,0,.28)" };
   const VS = {
+    canavar: [0.5, 0.45, [["B", -0.5, 0.6, 1, 0.42], ["B", -0.4, 0.9, 0.8, 0.36, 0.06], ["G", -0.34, 0.86, 0.68, 0.26, 0.05]]],
     tosba: [0.58, 0.5, [["B", -0.5, 0.6, 1, 0.42], ["B", -0.4, 1, 0.8, 0.42, 0.06], ["G", -0.34, 0.95, 0.68, 0.3, 0.05]]],
     emektar: [0.58, 0.5, [["B", -0.5, 0.6, 1, 0.42], ["B", -0.4, 1, 0.8, 0.42, 0.06], ["G", -0.34, 0.95, 0.68, 0.3, 0.05]]],
     sedan: [
@@ -3011,10 +3013,11 @@
     return (AKG[c] = k);
   }
   const AKS2 = { truck: 1.18, tanker: 1.18, garbage: 1.16, fire: 1.16, bus: 1.16, coach: 1.18, van: 1.06, minibus: 1.08, ambulance: 1.08, suv: 1.04, pickup: 1.02 };
-  const MINE = (t) => t === "emektar" || t === "tosba";
+  const MINE = (t) => t === "emektar" || t === "tosba" || t === "canavar";
   /* oyuncunun görünüşü her sahnede aynı */
   const akMe = (o) => Object.assign({ f: ZCH.g === "f" ? 1 : 0, hs: ZCH.hs || "s", sk: ZCH.skin || "#e0ac7e", c: ZCH.shirt || "#2f6fb0", h: ZCH.hair || "#2e211a" }, o);
-  let akBoard = null;
+  let akBoard = null,
+    akSmoke = null;
   let akPh = () => 4,
     akPhone = null,
     akShop = null,
@@ -3147,6 +3150,22 @@
     cx.__k = cx === cxH ? 1 : cv.width / W;
     if (t === vt && MINE(t)) akUnder(cx, X, Y - w * 0.06, w * 1.05, 0.55 + NF * 0.45);
     const fv = MINE(t) ? (big ? Math.min(1, speed / MS) : 0) : 0;
+    if (rn > 0.15 && !flat3 && !AKM && w > 14 && cx !== cxH) {
+      /* ıslak asfaltta yansıma */
+      cx.save();
+      cx.globalAlpha = Math.min(0.34, rn * 0.36);
+      cx.translate(X, Y - w * 0.05);
+      cx.scale(1, -0.62);
+      a.put(cx, o, 0, 0, w);
+      cx.restore();
+      if (o.tl && !FRONT && (br || NF > 0.3)) {
+        cx.save();
+        cx.globalCompositeOperation = "lighter";
+        cx.globalAlpha = Math.min(0.5, rn * 0.5) * (br ? 1 : 0.6);
+        for (const p of o.tl) cx.drawImage(akGlow("255,40,28"), X + p[0] * w - w * 0.09, Y, w * 0.18, w * 0.62);
+        cx.restore();
+      }
+    }
     if (o.fl && !FRONT) akFlags(cx, o, X, Y, w, fv, tt);
     a.put(cx, o, X, Y, w);
     if (o.fl && FRONT) akFlags(cx, o, X, Y, w, fv, tt);
@@ -3865,6 +3884,7 @@
   const PRICE = {
     emektar: 6000,
     tosba: 6000,
+    canavar: 25000,
     sedan: 15000,
     hatch: 12000,
     taxi: 18000,
@@ -5946,6 +5966,7 @@
   }
   /* --- ses: motor / marş / korna --- */
   const EP = {
+    canavar: { b: 40, r: 150, c0: 180, c1: 1200, g: 0.032, rt: 8, rd: 0.24, cr: 1.4, w: "sawtooth" },
     tosba: { b: 50, r: 120, c0: 200, c1: 900, g: 0.026, rt: 8, rd: 0.2, cr: 1, w: "sawtooth" },
     emektar: { b: 44, r: 118, c0: 190, c1: 900, g: 0.028, rt: 8, rd: 0.2, cr: 1.1, w: "sawtooth" },
     sedan: { b: 52, r: 140, c0: 240, c1: 1200, g: 0.026, rt: 0, rd: 0, cr: 0.8, w: "sawtooth" },
@@ -9641,7 +9662,7 @@
   function houseA(X, Yg, w, i, sd, nf) {
     {
       const A = ZARCH[ZTH.a] || ZARCH.mar;
-      if (A.k !== "cone" && akProp("house", 0, X + sd * w * 0.35, Yg, w * 0.72, { w: hs(i + sd * 9) < 0.45 && A.k !== "steep" && A.k !== "dome" ? ["#d9b48a", "#c9d2c4", "#e6cfa6", "#c98f74", "#b9c6cf"][Math.floor(hs(i + sd * 5) * 5)] : akHex(A.w[Math.floor(hs(i + sd * 3) * A.w.length)]), r: akHex(A.r), k: A.k === "flat" && hs(i + sd * 7) < 0.6 ? "tile" : A.k, lit: NF > 0.45 && hs(i + 77) > 0.3 ? 1 : 0 })) return;
+      if (A.k !== "cone" && akProp("house", Math.floor(hs(i + sd * 11) * 6), X + sd * w * 0.35, Yg, w * 0.72, { w: hs(i + sd * 9) < 0.45 && A.k !== "steep" && A.k !== "dome" ? ["#d9b48a", "#c9d2c4", "#e6cfa6", "#c98f74", "#b9c6cf"][Math.floor(hs(i + sd * 5) * 5)] : akHex(A.w[Math.floor(hs(i + sd * 3) * A.w.length)]), r: akHex(A.r), k: A.k === "flat" && hs(i + sd * 7) < 0.6 ? "tile" : A.k, lit: NF > 0.45 && hs(i + 77) > 0.3 ? 1 : 0 })) { if (akSmoke && w > 40 && hs(i + 21) < 0.4) akSmoke(i, X + sd * w * 0.35, Yg, w * 0.144); return; }
     }
     const A = ZARCH[ZTH.a] || ZARCH.mar,
       wl = A.w[Math.floor(hs(i + sd * 3) * A.w.length)],
@@ -21084,7 +21105,13 @@
       save();
     };
 
-    const TP = 12000;
+    /* Yerli Canavar yalnızca son seviyede satılır */
+    const CARS = [["emektar", "Emektar", 0], ["tosba", "Tosbağa", 12000], ["canavar", "Yerli Canavar", 50000]],
+      lvNow = () => {
+        const L = window.__lvl;
+        return L ? L.lvOf(L.xp()) : 0;
+      },
+      maxLv = () => lvNow() >= 50;
     /* ---------- parçalar ---------- */
     const COL = [STOCK, "#f1efe6", "#c9242b", "#e8b21a", "#2f7f86", "#1f4e9c", "#6fa8c9", "#2f6b3c", "#d9642a", "#6d2136", "#8a8f94", "#1b1d20"];
     const P = [
@@ -21248,7 +21275,7 @@
       drag(cvP);
       let h = "";
       if (c === 3) return akShop(body);
-      if (c === 0) h = '<div class="ak-md"><b>' + Lz("Araba", "Car") + '</b><p><button data-v="emektar" class="' + (vt === "emektar" ? "on" : "") + '">Emektar</button><button data-v="tosba" class="' + (vt === "tosba" ? "on" : "") + '">' + Lz("Tosbağa", "Tosbağa") + (own.tosba ? "" : "<small>" + nf0(TP) + " ₺</small>") + '</button></p></div><div class="ak-md"><b>' + Lz("Renk", "Colour") + "</b><p>" + COL.map((q) => '<button class="cl' + (own[vt].c === q ? " on" : "") + '" data-c="' + q + '" aria-label="' + q + '" style="--c:' + q + '"></button>').join("") + "</p></div>" + rows(vt === "tosba" ? P.filter((q) => "rnhf".includes(q[0])) : P);
+      if (c === 0) h = '<div class="ak-md"><b>' + Lz("Araba", "Car") + '</b><p>' + CARS.map(([k, n, p]) => '<button data-v="' + k + '" class="' + (vt === k ? "on" : "") + (!own[k] && k === "canavar" && !maxLv() ? " no" : "") + '">' + n + (own[k] ? "" : "<small>" + (k === "canavar" && !maxLv() ? Lz("Seviye 50", "Level 50") : nf0(p) + " ₺") + "</small>") + "</button>").join("") + '</p></div><div class="ak-md"><b>' + Lz("Renk", "Colour") + "</b><p>" + COL.map((q) => '<button class="cl' + (own[vt].c === q ? " on" : "") + '" data-c="' + q + '" aria-label="' + q + '" style="--c:' + q + '"></button>').join("") + "</p></div>" + rows(vt !== "emektar" ? P.filter((q) => "rnhf".includes(q[0])) : P);
       else if (c === 1)
         h =
           (akFltName() && !X2.dead ? '<div class="ak-up"><b>' + akFltName() + "</b><em>" + Lz("arızalı", "faulty") + '</em><button data-fx="1"' + (money < 150 ? " disabled" : "") + ">" + "150 ₺</button></div>" : "") +
@@ -21276,9 +21303,11 @@
         if (d.v) {
           if (vt === d.v) return;
           if (!own[d.v]) {
-            if (money < TP) return toast(Lz("Yeterli paran yok", "Not enough money"));
-            money -= TP;
-            own[d.v] = { u: [0, 0, 0], c: "#6fa8c9" };
+            const pr = CARS.find((q) => q[0] === d.v)[2];
+            if (d.v === "canavar" && !maxLv()) return toast(Lz("Yerli Canavar son seviyede açılır. Seviyen " + lvNow() + "/50", "Yerli Canavar unlocks at the top level. You are " + lvNow() + "/50"));
+            if (money < pr) return toast(Lz("Yeterli paran yok", "Not enough money"));
+            money -= pr;
+            own[d.v] = { u: [0, 0, 0], c: d.v === "canavar" ? "#c9242b" : "#6fa8c9" };
             if (window.__sfx) window.__sfx.sfx("cash", 0.6);
           }
           own[vt].dm = dmg;
@@ -24130,6 +24159,19 @@
         }
       };
     }
+    /* bacadan yükselen duman: konumdan türeyen parçacıklar */
+    akSmoke = (i, X, Y, m) => {
+      const sp = akPuff("206,206,210"),
+        wd = Math.sin(tt * 0.3) * 0.4 + 0.7;
+      cx.save();
+      for (let k = 0; k < 7; k++) {
+        const q = (tt * 0.16 + k / 7 + hs(i)) % 1,
+          r = m * (0.25 + q * 1.1);
+        cx.globalAlpha = Math.sin(q * 3.14) * 0.5 * (1 - NF * 0.5);
+        cx.drawImage(sp, X + m * (1.1 + q * q * 2.6 * wd + Math.sin(tt + k * 2) * 0.12) - r, Y - m * (5.3 + q * 3) - r, r * 2, r * 2);
+      }
+      cx.restore();
+    };
     /* kısa kenar dikmesi: beyaz, siyah bantlı, reflektörlü */
     post = function (X, Y, w) {
       if (w < 15) return;

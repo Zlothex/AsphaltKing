@@ -3024,4 +3024,5 @@ html.rot90 #tg-g{width:calc(var(--vw)*100)!important;height:calc(var(--vh)*100)!
 #tg-g #tg-gp section button[data-c]:not(.sw){color:var(--br)!important}#tg-g #tg-gp section button[data-c] b{color:var(--br)!important}#tg-g #tg-gp section button[data-c] b i{color:#b4470f!important}#tg-g #tg-gp section button[data-c] span{color:#7a5a3e!important}
 #tg-g #tg-gp section button[data-c].f{background:#cfe0c2!important}#tg-g #tg-gp section button[data-c].t{background:var(--yel)!important}
 #tg-g .z3 .zr>span{width:64px}
+.ak-toast{transform:translate(-50%,calc(-100% - 60px))!important}.ak-toast.on{transform:translate(-50%,0)!important}
 :root.rot90{--sa-left:env(safe-area-inset-top,0px);--sa-right:env(safe-area-inset-bottom,0px);--sa-top:env(safe-area-inset-right,0px);--sa-bottom:env(safe-area-inset-left,0px)}

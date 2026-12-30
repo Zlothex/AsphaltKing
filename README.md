@@ -28,3 +28,5 @@ Ok tuşları veya WASD sürüş, H korna, U dörtlü, L far, V kamera, X el fren
 - Benzinlikte koşarak tuvalet, yol kenarında sansürlü mola
 - Telefonlar (Tıngır 110'dan Zirve Pro'ya) ve garajdan alınan Tosbağa
 - Başlık yazı tipi: Oleo Script (SIL Open Font License)
+- Yerli Canavar: yalnızca son seviyede (50) garajdan alınır
+- Yeni 3D modeller: Blender'da yapılan Sedan 84 (trafik, taksi, polis), ağaçlar, evler, apartmanlar. Kaynaklar `models/` klasöründe
