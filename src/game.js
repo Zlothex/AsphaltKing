@@ -2875,7 +2875,7 @@
     }
     if (NF < 0.3) lHint = false;
     for (let k = base - 1; k <= base + 1; k++) {
-      if (hasCash(k) && !got.has(k)) {
+      if (false) {
         const dz = k * SL + SL / 2 - pos,
           dx = cashX(k) - px;
         if (Math.abs(dz) < SL * 0.9 && Math.abs(dx) < 0.32) {
@@ -3877,7 +3877,7 @@
   }
   const lvl = (t, k) => (own[t] ? own[t].u[k] : 0);
   function vms() {
-    return (nitro > 0 ? 1.3 : 1) * VT[vt].ms * (1 + 0.08 * lvl(vt, 0)) * (1 - dmg / 250) * (flat ? 0.5 : 1) * cargoK() * rzk;
+    return VT[vt].ms * (1 + 0.08 * lvl(vt, 0)) * (1 - dmg / 250) * (flat ? 0.5 : 1) * cargoK() * rzk;
   }
   function vcons() {
     return VT[vt].cons * (1 - 0.07 * lvl(vt, 2));
@@ -3913,13 +3913,13 @@
     { k: "km", g: [30, 60, 120], t: (n) => "Toplam " + n + " km sür", r: (n) => n * 30 },
     { k: "deliv", g: [1, 2, 3], t: (n) => n + " şehre ulaş", r: (n) => n * 1500 },
     { k: "pax", g: [1, 2], t: (n) => n + " otostopçu al", r: (n) => n * 800 },
-    { k: "cash", g: [300, 600], t: (n) => "Yolda " + n + " ₺ para topla", r: (n) => n * 2 },
     { k: "escape", g: [1], t: () => "Polisten kaç", r: () => 3000 },
     { k: "tolls", g: [2, 3], t: (n) => n + " HGS geçişi yap", r: (n) => n * 400 },
     { k: "rest", g: [1], t: () => "Molada dinlen", r: () => 600 },
   ];
   function newMission() {
-    const m = pick(MT),
+    const L = MT.filter((q) => !miss.some((w) => w.k === q.k)),
+      m = pick(L.length ? L : MT),
       g = pick(m.g);
     miss.push({ k: m.k, g, b: ST[m.k] || 0, t: m.t(g), r: m.r(g) });
   }
@@ -4097,8 +4097,7 @@
       toast("➕ " + u + " takip etti +100 ₺");
     } else if (t === "chat" || t === "comment") {
       if (tx.includes("nitro")) {
-        nitro = 6;
-        toast("🔥 " + u + " nitro verdi!");
+        hornBurst();
       } else if (tx.includes("gece")) hr = 22;
       else if (tx.includes("gunduz") || tx.includes("gündüz")) hr = 12;
       else if (tx.includes("korna")) hornBurst();
@@ -4295,7 +4294,7 @@
             }
           if (w > 8) {
             const cz2 = hs(Math.floor(i / 400) + 31) > 0.5;
-            if (hasCash(i) && !got.has(i)) cash(a.sx + cashX(i) * w, Yg, w);
+            
             {
               const hz = hazAt(i);
               if (hz) drawHaz(a.sx + hz.x * w, Yg, w, hz.k);
@@ -4498,7 +4497,6 @@
       }
       cx.restore();
     }
-    if (nitro > 0 && !G.dataset.s) speedLines();
     if (!fp) {
       akPlayerFx(pw, 0);
       akPart(0);
@@ -4795,7 +4793,6 @@
     if (t === "gift") {
       lbAdd(u, +d.value || +d.diamonds || 50);
       vcar(u);
-      nitro = Math.max(nitro, 4);
     } else if (t === "like") lbAdd(u, 1);
     else if (t === "chat" || t === "comment") {
       lbAdd(u, 2);
@@ -5365,7 +5362,6 @@
     if (cargo) chip("📦 " + GOODS[cargo.g].n + " ×" + cargo.q, "#ffe082");
     if (camMode !== 1) chip("🏁 " + etaMin() + " dk · ⏱ " + Math.floor(sessT / 60) + " dk", "#b3e5fc");
     if (soil) chip("🤢 Araç kirli", "#c5e1a5");
-    if (nitro > 0) chip("🔥 NİTRO " + Math.ceil(nitro) + " sn", "#ff8a65");
     if (pax) chip("🧍 " + Math.max(0, Math.round((pax.until - pos) / UPK)) + " km · +" + pax.fare + " ₺", "#b9f6ca");
     if (route.limit) chip("⏳ " + fmt(Math.max(0, route.limit - route.el)), "#fff");
     const ty = H * (por ? 0.46 : 0.2);
@@ -6819,7 +6815,7 @@
     WKT.forEach((t, k) => {
       const pg = Math.max(0, (ST[t.k] || 0) - w.b[t.k]);
       sc += pg * { km: 1, over: 2, trade: 20 }[t.k];
-      if (!w.d[k] && pg >= t.g) {
+      if (false) {
         w.d[k] = 1;
         money += t.r;
         toast("🏅 Haftalık görev: +" + t.r + " ₺");
@@ -6844,14 +6840,6 @@
         (on ? "<button disabled>Seçili</button>" : '<button data-a="job" data-t="' + j.id + '">Seç</button>') +
         "</div>";
     });
-    h += '<div style="margin-top:8px"><b>📅 Haftalık meydan okuma</b></div>';
-    WKT.forEach((t, k) => {
-      const pg = Math.max(0, Math.min(t.g, Math.floor((ST[t.k] || 0) - w.b[t.k])));
-      h += '<div class="rw"><span>' + (w.d[k] ? "✅ " : "⬜ ") + t.t + "</span><span>" + pg + "/" + t.g + " · +" + t.r + " ₺</span></div>";
-    });
-    h += '<div class="rw"><span>Bu haftaki puanın</span><span>' + w.score + "</span></div>";
-    const hs2 = X2.hist || [];
-    if (hs2.length) h += '<div class="rw"><span>Geçmiş haftalar</span><span>' + hs2.join(" · ") + "</span></div>";
     return h;
   }
   /* --- kontrol noktası / ışık ihlali / sis / ana güncelleme --- */
@@ -7686,7 +7674,6 @@
     if (TRL) chip("🔗 Römork", "#b0bec5");
     if (cargo) chip("📦 " + GOODS[cargo.g].n + " ×" + cargo.q, "#ffe082");
     if (soil) chip("🤢 Araç kirli", "#c5e1a5");
-    if (nitro > 0) chip("🔥 NİTRO " + Math.ceil(nitro) + " sn", "#ff8a65");
     if (pax) chip("🧍 " + Math.max(0, Math.round((pax.until - pos) / UPK)) + " km · +" + pax.fare + " ₺", "#b9f6ca");
     if (route.limit) chip("⏳ " + fmt(Math.max(0, route.limit - route.el)), "#fff");
     chip("⏱ " + Math.floor(sessT / 60) + " dk", "#b3e5fc");
@@ -8266,7 +8253,6 @@
     if (TRL) bits.push(["RÖMORK", "#b0bec5"]);
     if (cargo) bits.push([GOODS[cargo.g].n.toUpperCase() + " x" + cargo.q, "#ffe082"]);
     if (soil) bits.push(["KİRLİ", "#c5e1a5"]);
-    if (nitro > 0) bits.push(["NİTRO " + Math.ceil(nitro), "#ff8a65"]);
     if (pax) bits.push(["YOLCU +" + pax.fare + " ₺", "#b9f6ca"]);
     if (route.limit) bits.push([fmt(Math.max(0, route.limit - route.el)), "#fff"]);
     if (bits.length && !foot) {
@@ -12318,16 +12304,10 @@
   }
   /* öğretici + yeni oyun */
   const ZTS = [
-    ["Kontağı çevir: sağdaki <b>anahtara</b> motor çalışana kadar basılı tut", () => engOn || crankT > 0],
-    ["Gaza basılı tut ve <b>ilerle</b>. D = ileri, R = geri vites (gazın üstünde)", () => speed > MS * 0.18],
-    ["<b>Direksiyonu</b> sola/sağa çevir (alttaki oklar)", () => Math.abs(st) > 0.25],
-    ["<b>FREN</b> pedalıyla yavaşla", () => keys.dn],
-    ["<b>Korna</b>: FREN pedalının üstündeki düğme", () => keys.hn],
-    ["Telefondaki <b>harita</b> rotanı gösterir. Kavşakta yönü telefondan seç", null, 6],
-    ["Yakıt azalınca istasyona gir. <b>Ödemeyi unutma</b>: kaçarsan polis gelebilir!", null, 7],
-    ["Araç bozulursa yol yardım gelir. Tuvalet gelince 🚻 düğmesi çıkar. İyi yolculuklar!", null, 7],
-  ];
-  let ztI = 0,
+    ["Sağdaki <b>anahtarı</b> çevir, motor çalışana kadar basılı tut", () => engOn || crankT > 0],
+    ["<b>Gaza</b> bas", () => speed > MS * 0.15],
+    ["Alttaki oklarla <b>direksiyonu</b> çevir", () => Math.abs(st) > 0.25],
+  ];  let ztI = 0,
     ztT = 0,
     ztEl = null;
   function ztShow() {
@@ -12343,7 +12323,8 @@
         }
       };
     }
-    ztEl.innerHTML = "🎓 <b>ÖĞRETİCİ " + (ztI + 1) + "/" + ZTS.length + "</b><br>" + ZTS[ztI][0] + '<br><button data-a="skip">Öğreticiyi atla</button>';
+    ztEl.innerHTML = "<i>" + (ztI + 1) + "/" + ZTS.length + "</i><span>" + ZTS[ztI][0] + '</span><button data-a="skip">Atla</button>';
+    trTree(ztEl);
   }
   function ztDone() {
     X2.tutDone = 1;
@@ -12370,7 +12351,7 @@
         ztT = 0;
         if (ztI >= ZTS.length) {
           ztDone();
-          toast("🎓 Öğretici tamamlandı!");
+          toast("İyi yolculuklar!");
           return;
         }
         ztShow();
@@ -12506,7 +12487,16 @@
         "Araç bozulursa yol yardım gelir. Tuvalet gelince 🚻 düğmesi çıkar. İyi yolculuklar!",
         "If the car breaks down, get out and board another. A 🚻 button appears when you need the toilet. Safe travels!",
       ],
-      ["Öğreticiyi atla", "Skip tutorial"],
+      ["Atla", "Skip"],
+      ["Sağdaki ", "Hold the "],
+      ["anahtarı", "key"],
+      [" çevir, motor çalışana kadar basılı tut", " on the right until the engine starts"],
+      ["Gaza", "Press the gas"],
+      [" bas", " pedal"],
+      ["Alttaki oklarla ", "Use the arrows to "],
+      ["direksiyonu", "steer"],
+      [" çevir", " the car"],
+      ["İyi yolculuklar!", "Have a good trip!"],
       ["🎓 Öğretici tamamlandı!", "🎓 Tutorial complete!"],
       ["🎓 Öğreticiyi tekrar oynat", "🎓 Replay tutorial"],
       ["🎓 Öğretici sürüşte başlar", "🎓 The tutorial starts while driving"],
@@ -18434,7 +18424,7 @@
       return l;
     };
     const title = (l) => TT[Math.min(TT.length - 1, Math.floor(l / 8))];
-    const rew = (l) => ({ m: 300 + 100 * l + (l % 10 === 0 ? 5000 : 0), cp: l % 5 === 0 ? (l % 10 === 0 ? "r" : "f") : null });
+    const rew = (l) => ({ m: 300 + 100 * l + (l % 10 === 0 ? 5000 : 0), cp: null });
     const grant = (l) => {
       const r = rew(l);
       money += r.m;
@@ -18521,13 +18511,18 @@
       try {
         if (!play || G.dataset.s) return;
         check();
-        wCheck();
       } catch (e) {}
     }, 2000);
     try {
       setTimeout(() => {
         check();
-        wCheck();
+        /* eldeki kuponlar paraya çevrilir */
+        const v = (Z.cr || 0) * 400 + (Z.cf || 0) * 300;
+        if (v) {
+          Z.cr = Z.cf = 0;
+          money += v;
+          sx();
+        }
       }, 1500);
     } catch (e) {}
     /* kuponlar */
@@ -18591,31 +18586,7 @@
         (l >= MAXL
           ? Lz("Maksimum seviye!", "Max level!")
           : fm(x - a) + " / " + fm(b - a) + " XP · " + Lz("sonraki ödül: ", "next reward: ") + fm(nr.m) + " ₺" + (nr.cp ? (nr.cp === "r" ? " 🔧" : " ⛽") : "")) +
-        "</div>" +
-        '<div style="font-size:11px;opacity:.7">' +
-        Lz("XP: km, varış, rozet, sefer, günlük görev ve hikâye", "XP: km, deliveries, badges, trips, daily quests and story") +
-        "</div>" +
-        '<div class="rw"><span>🎟 ' +
-        Lz("Kuponlar", "Coupons") +
-        ": 🔧 " +
-        Z.cr +
-        " · ⛽ " +
-        Z.cf +
-        '</span><span><button data-q="r">🔧 ' +
-        Lz("Tamir", "Repair") +
-        '</button> <button data-q="f">⛽ ' +
-        Lz("Yakıt", "Fuel") +
-        "</button></span></div>" +
-        '<div style="margin-top:8px"><b>🗓 ' +
-        Lz("Haftalık hedefler", "Weekly goals") +
-        "</b></div>";
-      for (const g of WG) {
-        const v = Math.min(g.g, g.v() - Z.w.b[g.id]),
-          d = Z.w.d[g.id];
-        h +=
-          '<div class="rw"><span>' + (d ? "✅ " : "") + Lz(g.tr, g.en).replace("{n}", g.g) + " <b>" + v + "/" + g.g + "</b></span><span>+" + fm(g.r) + " ₺</span></div>";
-      }
-      h += '<div style="font-size:11px;opacity:.75">' + Lz("Hepsi tamamlanırsa +4.000 ₺ ve 2 kupon", "Finish all: +4,000 ₺ and 2 coupons") + "</div>";
+        "</div>";
       return h;
     };
     {
@@ -18668,7 +18639,7 @@
         row.style.cssText = "grid-column:1/-1;display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:12px";
         row.innerHTML =
           '<span id="zplv"></span><span><button id="zpcr" style="padding:6px 10px;font-size:12px"></button> <button id="zpcf" style="padding:6px 10px;font-size:12px"></button></span>';
-        bt.insertBefore(row, bt.firstChild);
+        /* kupon satırı kaldırıldı */
         pf = () => {
           const x = xp(),
             l = lvOf(x),
@@ -18680,11 +18651,7 @@
           $("#zpcr").title = Lz("Tamir kuponu", "Repair coupon");
           $("#zpcf").title = Lz("Yakıt kuponu", "Fuel coupon");
         };
-        $("#zpcr").onclick = () => useC("r");
-        $("#zpcf").onclick = () => useC("f");
-        new MutationObserver(() => {
-          if (G.dataset.s === "pause") pf();
-        }).observe(G, { attributes: true, attributeFilter: ["data-s"] });
+        pf = () => {};
       }
     } catch (e) {}
     window.__lvl = { xp, lvOf, cum, Z, check, useC, wCheck, WG, rew };
@@ -19771,11 +19738,8 @@
       ],
       m: [
         [["Keşifler", "Places"], /^$/],
-        [["Görevler", "Missions"], /Görevler$|Missions$|Günlük görev|Daily|Haftalık|Week/i],
-        [["Seferler", "Trips"], /sözleşme|contract|sefer|trip|Hikâye|Story/i],
-        [["Seviye", "Level"], /Meslek|Job|Career|Sürücü seviyesi|Driver level/i],
-        [["Başarımlar", "Awards"], /Başarım|Achiev/i],
-        [["Kayıtlar", "Records"], /Rekor|Record|puan/i],
+        [["Görevler", "Missions"], /Görevler$|Missions$|Günlük görev|Daily|sözleşme|contract|sefer|trip|Hikâye|Story/i],
+        [["Seviye", "Level"], /Meslek|Job|Career|Sürücü seviyesi|Driver level|Başarım|Achiev|Rekor|Record|puan/i],
       ],
     };
     {
@@ -19822,9 +19786,11 @@
             akGarage(body, c, PLE);
           } else if (T1 === "m" && c === 0 && akAlbum) akAlbum(body);
           else
-            secs[c].forEach((n) => {
-              body.appendChild(n);
-            });
+            {
+              const A = secs[c],
+                k = T1 === "m" && c === 2 ? A.findIndex((n) => /Sürücü seviyesi|Driver level/.test(n.textContent)) : 0;
+              (k > 0 ? A.slice(k).concat(A.slice(0, k)) : A).forEach((n) => body.appendChild(n));
+            }
           const hd = document.createElement("aside");
           hd.innerHTML =
             '<button class="ak-bk" data-a="back">' +

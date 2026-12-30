@@ -671,7 +671,9 @@ function shoot(g, W, ext, lo, hi, yaw, pitch, px, front) {
   const s = cvs(Math.max(8, cw >> 2), Math.max(8, ch >> 2)), sx = s.getContext("2d"), m = cvs(cw >> 1, ch >> 1), mx = m.getContext("2d"); mx.drawImage(c, 0, 0, m.width, m.height); sx.drawImage(m, 0, 0, s.width, s.height); o.s = s; o.m = m;
   return o;
 }
-function get(key, make) { key += night ? 'N' : ''; let o = spr.get(key); if (o) { o.t = tick; return o; } if (budget <= 0) return null; budget--; try { o = make(); } catch (e) { console.error("m3d", e); dead = true; return null; } o.t = tick; spr.set(key, o); if (spr.size > 230) { const a = [...spr.entries()].sort((p, q) => p[1].t - q[1].t); for (let i = 0; i < 50; i++) spr.delete(a[i][0]); } return o; }
+/* pahalı bir model çiziminden sonra kısa ara verir: sürüşte takılma olmaz */
+let cool = 0;
+function get(key, make) { key += night ? 'N' : ''; let o = spr.get(key); if (o) { o.t = tick; return o; } if (budget <= 0 || (budget < 2 && performance.now() < cool)) return null; budget--; const t0 = performance.now(); try { o = make(); } catch (e) { console.error("m3d", e); dead = true; return null; } { const t1 = performance.now(); cool = t1 + Math.min(160, (t1 - t0) * 2.2); } o.t = tick; spr.set(key, o); if (spr.size > 230) { const a = [...spr.entries()].sort((p, q) => p[1].t - q[1].t); for (let i = 0; i < 50; i++) spr.delete(a[i][0]); } return o; }
 const LEN = { emektar: 4.4, tosba: 3.7, sedan: 4.3, taxi: 4.3, police: 4.3, canavar: 4.05, bus: 10, coach: 10.5, truck: 9, tanker: 9, garbage: 7.5, fire: 8, van: 5, minibus: 5.8, ambulance: 5.8, pickup: 5.2, suv: 4.7, hatch: 3.9, sport: 4.4, cabrio: 4.3 };
 const HGT = { emektar: 2.25, canavar: 1.75, bus: 3.2, coach: 3.7, truck: 4, tanker: 3.6, garbage: 3.5, fire: 3.4, van: 2.4, minibus: 2.75, ambulance: 2.9, suv: 2.05, pickup: 1.95 };
 function dispose(g) { g.traverse((m) => { if (m.geometry && m.geometry !== UB) m.geometry.dispose(); if (m.isInstancedMesh) m.dispose(); }); }
