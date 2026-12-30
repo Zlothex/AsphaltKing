@@ -23,6 +23,9 @@ Ok tuşları veya WASD sürüş, H korna, U dörtlü, L far, V kamera, X el fren
 
 ## Son sürümde
 
+- Beton refüjün arkasında karşı yön: araçlar yalnız görüntü, çarpışma yok
+- Yerleşim düzeni: apartman, yaya ve cami kasabada; köy ve kır ayrı; tabelalar üst üste binmez
+- Fizik: yokuş ve iniş, momentumlu çarpma, refüj ve ağaç çarpması
 - Yol tek yön ve tek şerit: karşıdan araç gelmez, trafik sağda gider, araçlar yolun yönüne bakar
 - Yolda canlı olaylar: sürü geçişi, jandarma kontrolü, yolda kalmış sürücü, plaka avı
 - Yedi bölgenin kendi yolu: viraj, tepe, bitki, tarla, ufuk ve hava bölgeye göre değişir
