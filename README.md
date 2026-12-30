@@ -23,6 +23,7 @@ Ok tuşları veya WASD sürüş, H korna, U dörtlü, L far, V kamera, X el fren
 
 ## Son sürümde
 
+- Başlangıç şehrini haritadan seç: tur oradan plaka sırasıyla ilerler, 81'den sonra 01'e döner
 - Beton refüjün arkasında karşı yön: araçlar yalnız görüntü, çarpışma yok
 - Yerleşim düzeni: apartman, yaya ve cami kasabada; köy ve kır ayrı; tabelalar üst üste binmez
 - Fizik: yokuş ve iniş, momentumlu çarpma, refüj ve ağaç çarpması

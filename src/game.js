@@ -1407,6 +1407,10 @@
       h = Math.sin(dl / 2) ** 2 + Math.cos(a[1] * t) * Math.cos(b[1] * t) * Math.sin(dn / 2) ** 2;
     return 2 * 6371 * Math.asin(Math.sqrt(h)) * 1.28;
   }
+  /* tur sırası: seçilen başlangıç plakasından 81'e, sonra 01'den başlangıca */
+  function akOrd(p) {
+    return (p - (X2.bas || 1) + 81) % 81;
+  }
   function akNext(A) {
     try {
       const d = X2.disc || {},
@@ -1415,7 +1419,7 @@
         const t = CT.find((c) => c[0] === q.to);
         if (t && dist(A, t) >= 95) return t;
       }
-      const P = CT.filter((c) => c[3] === "TR" && c[4] >= 1 && c[4] <= 81 && DSC[c[0]] && !d[c[0]] && c !== A).sort((a, b) => a[4] - b[4])[0];
+      const P = CT.filter((c) => c[3] === "TR" && c[4] >= 1 && c[4] <= 81 && DSC[c[0]] && !d[c[0]] && c !== A).sort((a, b) => akOrd(a[4]) - akOrd(b[4]))[0];
       if (P) return P;
       const L = CT.filter((c) => DSC[c[0]] && !d[c[0]] && c !== A && c[3] === A[3])
         .map((c) => [c, dist(A, c)])
@@ -19455,7 +19459,7 @@
     };
     const rMain = () => {
       const c = ST.km > 1,
-        left = Math.max(0, Math.round((route.start + route.len - pos) / UPK));
+        left = Math.round(akLeft());
       SM.innerHTML =
         '<div class="ak-side"><div class="ak-logo"><small>Qulvaris Studios</small><h1>ASPHALT<br>KING</h1></div>' +
         '<button class="ak-go" data-m="go"><span>' +
@@ -20723,7 +20727,7 @@
         reroute(c);
         gpRender();
       };
-      const G2 = [["01'den 81'e il turu", akTour()]];
+      const G2 = [[Lz("81 il turu", "81 province tour"), akTour()]];
       G2.push(["Tatil beldeleri", Object.keys(DSC).filter((k) => rgOf(k) === "Tatil beldesi")], ["Kuzey Kıbrıs", Object.keys(DSC).filter((k) => rgOf(k) === "Kuzey Kıbrıs")]);
       const h = document.createElement("div");
       h.className = "ak-al";
@@ -25067,7 +25071,7 @@
     /* ---------- tur başlangıcı ---------- */
     setTimeout(() => {
       try {
-        if (X2.tur) return;
+        if (X2.tur || !X2.basS) return;
         X2.tur = 1;
         const D = X2.disc || {};
         if (!Object.keys(D).some((k) => DSC[k]) && ST.km <= 1) newRoute("Adana");
@@ -27196,6 +27200,162 @@
     };
     const burst = (n) => akEmit("spark", W / 2, H * 0.72, W * 0.12, 1, Math.min(26, n));
     window.__ak25 = { T: () => (fresh(), TW1), prio };
+  }
+  /* ===== v98: başlangıç şehrini seç, tur oradan plaka sırasıyla döner ===== */
+  {
+    const Lz = (a, b) => (LANG === "en" ? b : a),
+      S = (k, v, r) => window.__sfx && window.__sfx.sfx(k, v, r),
+      p2 = (n) => String(n).padStart(2, "0"),
+      ALL81 = CT.filter((c) => c[3] === "TR" && c[4] >= 1 && c[4] <= 81 && DSC[c[0]]).sort((a, b) => a[4] - b[4]),
+      by = (p) => ALL81.find((c) => c[4] === p),
+      step = (p, k) => ((((p - 1 + k) % 81) + 81) % 81) + 1,
+      D = X2.disc || (X2.disc = {}),
+      nx = (c) => {
+        /* bu şehirden sonraki ilk gezilmemiş plaka */
+        for (let k = 1; k < 81; k++) {
+          const q = by(step(c[4], k));
+          if (q && !D[q[0]]) return q;
+        }
+        return by(step(c[4], 1));
+      };
+    akTour = () => ALL81.slice().sort((a, b) => akOrd(a[4]) - akOrd(b[4])).map((c) => c[0]);
+    let el = null;
+    const PT = {};
+    const pick1 = (must) => {
+      if (el) return;
+      let sel = by(X2.basS && X2.bas ? X2.bas : 34);
+      el = document.createElement("div");
+      el.className = "ak-bas";
+      el.setAttribute("role", "dialog");
+      el.innerHTML =
+        "<section><header><h2>" + Lz("Nereden başlamak istersin?", "Where do you want to start?") + "</h2>" + (must ? "" : '<button class="x" aria-label="' + Lz("Kapat", "Close") + '">×</button>') + '</header><div class="bd"><div class="mp"><canvas></canvas><p></p></div><div class="ls">' +
+        ALL81.map((c) => '<button data-p="' + c[4] + '"><i>' + p2(c[4]) + "</i>" + c[0] + "</button>").join("") +
+        '</div></div><footer><div></div><button class="go"></button></footer></section>';
+      G.appendChild(el);
+      const cv1 = el.querySelector("canvas"),
+        ls = el.querySelector(".ls");
+      let M = null;
+      const draw = () => {
+        const r = [cv1.clientWidth, cv1.clientHeight],
+          dp = Math.min(2, devicePixelRatio || 1);
+        if (!r[0]) return;
+        cv1.width = r[0] * dp;
+        cv1.height = r[1] * dp;
+        const x = cv1.getContext("2d");
+        akMap(x, 4 * dp, 4 * dp, cv1.width - 8 * dp, cv1.height - 8 * dp, {});
+        /* haritanın yerleşimi akMap ile aynı hesaplanır */
+        const w = cv1.width - 8 * dp,
+          h = cv1.height - 8 * dp,
+          s = Math.min(w / 1028, h / 530);
+        M = { s, ox: 4 * dp + (w - 1028 * s) / 2 - 12 * s, oy: 4 * dp + (h - 530 * s) / 2 - 130 * s, dp };
+        const fil = (p, c, o) => {
+          x.save();
+          x.translate(M.ox, M.oy);
+          x.scale(s, s);
+          x.fillStyle = c;
+          x.fill((PT[p] = PT[p] || new Path2D(ILP[p])));
+          x.lineWidth = o || 1;
+          x.strokeStyle = "#3a2416";
+          if (o) x.stroke(PT[p]);
+          x.restore();
+        };
+        /* sıradaki üç il soluk, başlangıç parlak */
+        for (let k = 3; k > 0; k--) fil(step(sel[4], k), ["", "rgba(47,127,120,.95)", "rgba(47,127,120,.65)", "rgba(47,127,120,.4)"][k]);
+        fil(sel[4], "#d9531e", 3 / s);
+      };
+      const upd = (sc) => {
+        ls.querySelectorAll("button").forEach((b) => {
+          const on = +b.dataset.p === sel[4];
+          b.classList.toggle("on", on);
+          b.setAttribute("aria-pressed", on);
+          if (on && sc) ls.scrollTop = b.offsetTop - ls.offsetTop - ls.clientHeight / 2 + 22;
+        });
+        el.querySelector(".mp p").textContent = LANG === "en" ? "" : akDers(sel[0]);
+        const q = [0, 1, 2].map((k) => by(step(sel[4], k)));
+        el.querySelector("footer div").innerHTML = q.map((c, i) => "<span" + (i ? "" : ' class="s"') + "><i>" + p2(c[4]) + "</i>" + c[0] + "</span>").join("<u></u>") + "<u class=\"d\"></u><span><i>" + p2(step(sel[4], -1)) + "</i>" + by(step(sel[4], -1))[0] + "</span>";
+        el.querySelector(".go").textContent = Lz("Buradan başla", "Start here");
+        draw();
+      };
+      const set = (p, sc) => {
+        sel = by(p) || sel;
+        S("page", 0.3);
+        upd(sc);
+      };
+      cv1.onclick = (e) => {
+        if (!M) return;
+        const r = cv1.getBoundingClientRect(),
+          X = ((e.clientX - r.left) * M.dp - M.ox) / M.s,
+          Y1 = ((e.clientY - r.top) * M.dp - M.oy) / M.s,
+          x = cv1.getContext("2d");
+        x.save();
+        x.setTransform(1, 0, 0, 1, 0, 0);
+        let f = 0;
+        /* küçük illere parmakla dokunmak için çevresi de denenir */
+        for (const R1 of [0, 9, 18]) {
+          for (let a = 0; a < 8 && !f; a++)
+            for (const k in ILP)
+              if (x.isPointInPath((PT[k] = PT[k] || new Path2D(ILP[k])), X + Math.cos(a * 0.785) * R1, Y1 + Math.sin(a * 0.785) * R1)) {
+                f = +k;
+                break;
+              }
+          if (f) break;
+        }
+        x.restore();
+        if (f) set(f, 1);
+      };
+      el.onclick = (e) => {
+        e.stopPropagation();
+        const b = e.target.closest("button");
+        if (!b) return;
+        if (b.dataset.p) return set(+b.dataset.p, 0);
+        if (b.classList.contains("x")) return shut();
+        if (b.classList.contains("go")) {
+          X2.bas = sel[4];
+          X2.basS = 1;
+          X2.tur = 1;
+          newRoute(sel[0], nx(sel)[0]);
+          px = 0;
+          speed = 0;
+          shut();
+          S("shutter", 0.4);
+          sx2();
+          save();
+          setScr("main");
+          toast(p2(sel[4]) + " " + sel[0] + Lz("’dan yola çıkıyorsun, sırada ", ": next stop ").replace("’dan yola çıkıyorsun", " başlangıç oldu") + p2(nx(sel)[4]) + " " + nx(sel)[0]);
+        }
+      };
+      const rs = () => upd(1);
+      addEventListener("resize", rs);
+      const shut = () => {
+        removeEventListener("resize", rs);
+        el.remove();
+        el = null;
+      };
+      upd(1);
+      requestAnimationFrame(() => el && upd(1));
+    };
+    window.__akBas = pick1;
+    setInterval(() => {
+      try {
+        const main = document.getElementById("ak-main");
+        if (G.dataset.s !== "main" || !main || !main.offsetParent) return;
+        /* ilk açılışta sürücüden sonra bir kez sorulur */
+        if (X2.char && !X2.basS && !el && !document.querySelector(".zch") && !document.getElementById("akld")) pick1(1);
+        let b = main.querySelector(".ak-bs");
+        if (!b) {
+          b = document.createElement("button");
+          b.className = "ak-bs";
+          b.onclick = (e) => {
+            e.stopPropagation();
+            pick1(0);
+          };
+          main.querySelector(".ak-side").appendChild(b);
+        }
+        const c = by(X2.bas || 1),
+          t = Lz("Başlangıç: ", "Start: ") + p2(c[4]) + " " + c[0];
+        if (b.textContent !== t) b.textContent = t;
+      } catch (e) {}
+    }, 250);
   }
 
   let last = 0;
