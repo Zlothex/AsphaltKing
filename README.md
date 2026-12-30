@@ -23,7 +23,10 @@ Ok tuşları veya WASD sürüş, H korna, U dörtlü, L far, V kamera, X el fren
 
 ## Son sürümde
 
-- Tam ekran animasyonlu sahneler kalktı: tuvalet, tamir, yıkama, yol yardım, mola, kamp ve keşif artık yolda, anında olur
+- 81 il turu: 01 Adana'dan başlar, plaka sırasıyla 81 Düzce'ye gider. Her ilde plaka dersi ve yerin bilgisi
+- Kavşaklarda gerçek 90 derece dönüş: yavaşla, direksiyonu çevir
+- Şehirler yanından geçince keşfedilir. Tamir, yıkama, mola ve kamp yolda anında olur
+- Yol yardım yolda gelir: usta iner, kınar, tamir eder, gider
 - Yol üstünde çay bahçesi ve lokantalar: mola ver, yörenin yemeğini tat
 - Fotoğraf defteri: her şehirde vizörü ortala, yıldız topla
 - Gece kampı: hava kararınca sağa çek, çadır kur, ateş yak, uyu

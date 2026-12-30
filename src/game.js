@@ -1415,6 +1415,8 @@
         const t = CT.find((c) => c[0] === q.to);
         if (t && dist(A, t) >= 95) return t;
       }
+      const P = CT.filter((c) => c[3] === "TR" && c[4] >= 1 && c[4] <= 81 && DSC[c[0]] && !d[c[0]] && c !== A).sort((a, b) => a[4] - b[4])[0];
+      if (P) return P;
       const L = CT.filter((c) => DSC[c[0]] && !d[c[0]] && c !== A && c[3] === A[3])
         .map((c) => [c, dist(A, c)])
         .filter((p) => p[1] > 95 && p[1] < 600)
@@ -1424,7 +1426,18 @@
       return null;
     }
   }
+  /* gerçek uzaklık korunur, sürülen yol en çok 200 km'lik parçaya iner */
+  function akLen(k) {
+    return k <= 140 ? k : 140 + Math.min(60, (k - 140) * 0.06);
+  }
+  function akLeft() {
+    return Math.max(0, route.km * (1 - (pos - route.start) / route.len));
+  }
   function newRoute(fromName, toName) {
+    if (!toName) {
+      const q = akNext(CT.find((c) => c[0] === (ALI[fromName] || fromName)) || CT[0]);
+      if (q) toName = q[0];
+    }
     fromName = ALI[fromName] || fromName;
     toName = ALI[toName] || toName;
     const A = CT.find((c) => c[0] === fromName) || CT[0];
@@ -1434,7 +1447,7 @@
       km = Math.round(dist(A, B));
     } while (!(toName && B[0] === toName) && (B === A || km < 90 || km > 1100));
     km = Math.max(km, 60);
-    route = { from: A[0], to: B[0], km, start: pos, len: km * UPK, fer: null, limit: Math.round((km * UPK) / (MS * 0.55) + 25), el: 0 };
+    route = { from: A[0], to: B[0], km, start: pos, len: akLen(km) * UPK, fer: null, limit: Math.round((km * UPK) / (MS * 0.55) + 25), el: 0 };
     const ra = A[3],
       rb = B[3];
     if ((ra === "KK") !== (rb === "KK")) {
@@ -2168,7 +2181,7 @@
     const F = fy.F;
     F.done = true;
     if (!F.fee) ST.ferry++;
-    pos += (F.skip || 0) * UPK;
+    pos += (F.skip || 0) * UPK * Math.min(1, route.len / (route.km * UPK));
     speed = 0;
     cars = [];
     fy = null;
@@ -3027,6 +3040,13 @@
     akMolas = () => [],
     akSay = () => false;
   const akLive = {};
+  let akDers = () => "",
+    akPl = () => "",
+    akX = () => false,
+    akTz = () => 0,
+    akTurns = () => [],
+    akTour = () => [],
+    akDisc = null;
   let akBoard = null,
     akSmoke = null;
   let akPh = () => 4,
@@ -3283,7 +3303,7 @@
           v = (((-wz / 1500) % 1) + 1) % 1;
         cx.globalAlpha = f;
         if (r !== 5) cx.drawImage(T3, 0, v * 255, 256, 1, sx - sw * 1.2, y, sw * 2.4, hh);
-        if (sw > W * 0.1 || X2.gfx > 1) {
+        if ((sw > W * 0.1 || X2.gfx > 1) && !akX(s.i)) {
           cx.globalAlpha = f * (bio(s.i) === 5 ? 0.35 : 0.8);
           const v2 = (((-wz / 2600) % 1) + 1) % 1,
             tw = sw * 2.6;
@@ -4359,7 +4379,7 @@
               cx.font = "800 " + Math.max(6, w * 0.09) + "px system-ui";
               cx.textAlign = "center";
               cx.textBaseline = "middle";
-              cx.fillText(["50", "70", "90", "110"][Math.floor(hs(i) * 4)], X, Yg - 0.5 * w);
+              cx.fillText(akTz(i) ? "40" : ["50", "70", "90", "110"][Math.floor(hs(i) * 4)], X, Yg - 0.5 * w);
             }
             if (mod(i, 520) === 60) {
               const X = a.sx + (hs(i) < 0.5 ? -1 : 1) * 2.2 * w;
@@ -7831,11 +7851,11 @@
       sx2();
     }
     s.value = X2.hub;
-    if (ST.km <= 1 && route.from !== X2.hub) newRoute(X2.hub);
+
     s.onchange = () => {
       X2.hub = s.value;
       sx2();
-      if (ST.km <= 1) newRoute(X2.hub);
+
     };
   }
 
@@ -9469,7 +9489,7 @@
         k = Math.max(60, Math.round(dist(["", la, lo], Bc)));
       if (!route.fer && !route.bd) {
         route.km = k;
-        route.len = k * UPK;
+        route.len = akLen(k) * UPK;
         route.limit = Math.round((k * UPK) / (MS * 0.55) + 25);
       }
     }
@@ -19314,9 +19334,11 @@
           if (keys.dn && speed < s0 && speed > 0) speed = Math.max(0, s0 - (s0 - speed) * 1.35);
           /* şerit desteği: el direksiyonda değilken araç şeridini tutar */
           if (steer < 0.05 && Math.abs(p0x) < 1.05 && !flat && !ZQ.hb && dmg <= d0 + 0.5) {
-            px = p0x + (px - p0x) * (X2.drv === 2 ? 0.45 : 0.1);
+            const tz = akTz(Math.floor(pos / SL)) === 2;
+            /* kavşak dönüşünde destek yok: direksiyonu sen çevirirsin */
+            if (!tz) px = p0x + (px - p0x) * (X2.drv === 2 ? 0.6 : X2.drv ? 0.3 : 0.1);
             const ln = p0x > 0 ? (p0x > 0.54 ? 0.75 : 0.32) : p0x;
-            if (sp > 0.1) px += (ln - px) * Math.min(1, dt * (X2.drv === 2 ? 0.4 : 0.8));
+            if (sp > 0.1 && !tz) px += (ln - px) * Math.min(1, dt * (X2.drv === 2 ? 0.4 : 0.8));
           }
           
           /* sollama serisi + kıl payı geçiş */
@@ -19364,7 +19386,7 @@
         if (!live || !route) return;
         const pg = Math.min(1, Math.max(0, (pos - route.start) / route.len)),
           left = Math.max(0, Math.round(route.km * (1 - pg)));
-        set(q(".ak-r1 b"), T(route.to));
+        set(q(".ak-r1 b"), (akPl(route.to) ? akPl(route.to) + " " : "") + T(route.to));
         set(q(".ak-r1 span"), akFlt("nav") ? "? km" : left + " km");
         q(".ak-route u").style.width = pg * 100 + "%";
         const lt = route.limit ? route.limit - route.el : 0;
@@ -20494,18 +20516,7 @@
         .catch(() => {});
     };
     const snd = { rooster: "rooster", cat: "cat", stall: "sizzle", market: "coins", ship: "ship", rows: "tea" };
-    const visit = (c) => {
-      const S = DSC[c],
-        first = !D[c];
-      sfx(snd[S[0]] || "shutter", 0.7);
-      if (!first && !(X2.q && X2.q.to === c)) return ask(c);
-      const qd = X2.q && X2.q.to === c ? deliver(c) : "";
-      if (!first) {
-        open(head(c, S[2]) + "<figure hidden></figure>" + qd + '<footer><button class="go">' + Lz("Devam", "Continue") + "</button></footer>");
-        card.querySelector(".go").onclick = () => ask(c);
-        photo(c);
-        return;
-      }
+    const award = (c) => {
       D[c] = Date.now();
       const r = Math.round((400 + 50 * Math.min(12, Math.floor(cnt() / 5))) * (akPal() === "elif" ? 1.2 : 1));
       money += r;
@@ -20520,13 +20531,33 @@
         sx2();
         setTimeout(() => sfx("applause", 0.6), 900);
       }
+      return { r, done, R };
+    };
+    /* şehrin yerinden geçince kendiliğinden keşfedilir */
+    akDisc = (c) => {
+      if (D[c] || !DSC[c]) return;
+      if (X2.q && X2.q.to === c) deliver(c);
+      const o = award(c);
+      sfx("shutter", 0.7);
+      return o;
+    };
+    const visit = (c) => {
+      const S = DSC[c],
+        first = !D[c];
+      sfx(snd[S[0]] || "shutter", 0.7);
+      if (!first && !(X2.q && X2.q.to === c)) return ask(c);
+      const qd = X2.q && X2.q.to === c ? deliver(c) : "";
+      if (!first) {
+        open(head(c, S[2]) + "<figure hidden></figure>" + qd + '<footer><button class="go">' + Lz("Devam", "Continue") + "</button></footer>");
+        card.querySelector(".go").onclick = () => ask(c);
+        photo(c);
+        return;
+      }
+      const { r, done, R } = award(c);
       open(
         head(c, NK[c] || S[2]) +
           "<figure hidden></figure><p><strong>" +
-          esc(ekI(c)) +
-          Lz(" keşfettin! ", " discovered! ") +
-          esc(S[2]) +
-          Lz(" seni bekliyordu.", ".") +
+          (LANG !== "en" && akDers(c) ? esc(akDers(c)) : esc(ekI(c)) + Lz(" keşfettin! ", " discovered! ") + esc(S[2]) + Lz(" seni bekliyordu.", ".")) +
           "</strong><br>" +
           esc(S[4]) +
           '</p><div class="got"><b>' +
@@ -20682,7 +20713,7 @@
         reroute(c);
         gpRender();
       };
-      const G2 = DRG.map((r) => [r[0], CT.filter((c) => r[1].includes(c[4]) && DSC[c[0]]).map((c) => c[0])]);
+      const G2 = [["01'den 81'e il turu", akTour()]];
       G2.push(["Tatil beldeleri", Object.keys(DSC).filter((k) => rgOf(k) === "Tatil beldesi")], ["Kuzey Kıbrıs", Object.keys(DSC).filter((k) => rgOf(k) === "Kuzey Kıbrıs")]);
       const h = document.createElement("div");
       h.className = "ak-al";
@@ -20691,7 +20722,7 @@
         G2.map(
           ([n, L]) =>
             "<h3>" + n + " <em>" + L.filter((c) => D[c]).length + "/" + L.length + '</em></h3><div class="gr">' +
-            L.sort((a, b) => a.localeCompare(b, "tr"))
+            (plOf(L[0]) ? L : L.sort((a, b) => a.localeCompare(b, "tr")))
               .map(
                 (c) =>
                   '<button data-c="' + esc(c) + '" class="' + (D[c] ? "f" : "") + (route && route.to === c ? " t" : "") + '"><b>' + (plOf(c) ? "<i>" + plOf(c) + "</i>" : "") + esc(c) + "</b><span>" + (D[c] ? esc(DSC[c][2]) : route && route.to === c ? Lz("Yoldasın", "On the way") : Lz("Rota çiz", "Set route")) + "</span></button>",
@@ -22209,7 +22240,8 @@
       const st1 = ZS + 30 + Math.ceil((p - ZS - 30) / STN) * STN;
       if (fuel < TANK * 0.45) L.push(["fuel", (st1 - p) / 100, Lz("Akaryakıt", "Fuel")]);
       if (lost.length) for (let q = p + 4; q < p + 460; q++) if (akWreck(q)) { L.push(["part", (q - p) / 100, Lz("Hurda araba", "Wrecked car")]); break; }
-      L.push(["end", Math.max(0, (route.start + route.len - pos) / UPK), route.to]);
+      for (const q of akTurns()) if (q.i > p - 3) { L.push([q.d > 0 ? "r" : "l", Math.max(0, q.i - p) / 100, q.d > 0 ? Lz("Sağa dön: ", "Turn right: ") + route.to : Lz("Sola dön: ", "Turn left: ") + route.to]); break; }
+      L.push(["end", akLeft(), route.to]);
       const lv = akPh(),
         ok = lv >= 4 ? null : lv === 3 ? "l r fork end spot work train" : "l r fork end";
       return L.filter((q) => q[1] >= 0 && (!ok || ok.split(" ").includes(q[0])) && (q[0] === "end" || q[1] < 4)).sort((a, b) => (a[0] === "end" ? 1 : b[0] === "end" ? -1 : a[1] - b[1]));
@@ -22435,7 +22467,7 @@
           [x, y, nw, th, "O"],
         ];
       } else {
-        const km = Math.max(0, (route.start + route.len - pos) / UPK);
+        const km = akLeft();
         txt(((m) => (m < 60 ? m + " dk" : Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0") + " sa"))(etaMin()), x + nw * 0.07, by + bh * 0.34, nw * 0.16, nt ? "#5fd694" : "#0b7a3f", "left", nw * 0.46);
         txt(Math.round(km) + " km", x + nw * 0.93, by + bh * 0.34, nw * 0.14, nt ? "#e8ecef" : "#23282c", "right", nw * 0.4);
         txt(route.to, x + nw * 0.07, by + bh * 0.74, nw * 0.11, nt ? "#9aa5ad" : "#5a6369", "left", nw * 0.86, 500);
@@ -22825,6 +22857,231 @@
         man("w", me({ y: keys.dn && !keys.up ? 0 : Math.abs(st) > 0.2 ? Math.PI - Math.sign(st) * 1.1 : Math.PI, w: mv ? q8(tt, 8) : 0, l: mv ? 0.3 : 0.08, r: mv ? -0.3 : 0.08 }), 0, 0, u * 1.15);
       };
     }
+    /* yol kenarı fonu */
+    const bg = () => {
+      const nt = NF > 0.5,
+        a = A3();
+      let g = cx.createLinearGradient(0, 0, 0, H * 0.6);
+      g.addColorStop(0, nt ? "#0c1224" : "#5f9bd2");
+      g.addColorStop(1, nt ? "#27304a" : "#dcebf3");
+      cx.fillStyle = g;
+      cx.fillRect(0, 0, W, H);
+      cx.fillStyle = nt ? "#1a2331" : "#8fae86";
+      cx.beginPath();
+      cx.moveTo(0, H);
+      for (let i = 0; i <= 24; i++) cx.lineTo((i / 24) * W, H * 0.5 - Math.sin(i * 0.55) * H * 0.05 - Math.sin(i * 0.23 + 1) * H * 0.06);
+      cx.lineTo(W, H);
+      cx.fill();
+      cx.fillStyle = nt ? "#1c2a20" : "#6f9a4f";
+      cx.fillRect(0, H * 0.58, W, H);
+      cx.__k = cv.width / W;
+      for (let i = 0; i < 6; i++) {
+        const b = i % 3 === 2,
+          p = (a && a.prop(b ? "bush" : "tree", i % 4, 0)) || L["t" + i];
+        if (p) a.put(cx, (L["t" + i] = p), W * (0.04 + i * 0.19), H * (0.63 + (i % 2) * 0.015), H * (b ? 0.24 : 0.16));
+      }
+      cx.fillStyle = nt ? "#3a3a3c" : "#9a9184";
+      cx.fillRect(0, H * 0.68, W, H);
+      cx.fillStyle = nt ? "#1b1c20" : "#4a4d51";
+      cx.fillRect(0, H * 0.74, W, H);
+      cx.fillStyle = "rgba(255,255,255,.75)";
+      cx.fillRect(0, H * 0.75, W, 3);
+    };
+    const cap = (t, p) => {
+      const fs = Math.max(17, H * 0.052);
+      cx.font = "700 " + fs + "px AK,system-ui,sans-serif";
+      cx.textAlign = "center";
+      cx.textBaseline = "middle";
+      const w = Math.max(200, cx.measureText(t).width + 44),
+        x = W / 2 - w / 2,
+        y = H * 0.05;
+      cx.fillStyle = "#f3e4c3";
+      cx.beginPath();
+      cx.roundRect(x, y, w, fs * 2.3, 10);
+      cx.fill();
+      cx.fillStyle = "#3a2416";
+      cx.fillText(t, W / 2, y + fs * 0.85);
+      cx.fillStyle = "rgba(58,36,22,.2)";
+      cx.fillRect(x + 16, y + fs * 1.65, w - 32, 6);
+      cx.fillStyle = "#d9531e";
+      cx.fillRect(x + 16, y + fs * 1.65, (w - 32) * Math.min(1, p), 6);
+    };
+    const car = (open, X, Y, m, lift) => {
+      const a = A3();
+      if (!a) return;
+      const o1 = JSON.parse(akMod());
+      if (open) o1.o = 1;
+      const o = a.vehicle(vt, vcol, true, 4, JSON.stringify(o1), true) || L.car;
+      cx.fillStyle = "rgba(0,0,0,.32)";
+      cx.beginPath();
+      cx.ellipse(X - m * 0.5, Y - m * 0.06, m * 1.9, m * 0.16, 0, 0, 6.3);
+      cx.fill();
+      if (!o) return;
+      L.car = o;
+      cx.__k = cv.width / W;
+      a.put(cx, o, X, Y - (lift || 0), m * 1.72);
+      akFlags(cx, o, X, Y - (lift || 0), m * 1.72, 0.3, tt);
+    };
+    let hit0 = 0;
+    const scene = () => {
+      const t = fy.t,
+        p = t / fy.dur,
+        F = fy.F,
+        a = A3(),
+        m = Math.min(H * 0.28, W / 8),
+        Y = H * 0.88,
+        X = W * 0.5;
+      if (a) a.frame(4, NF > 0.5);
+      bg();
+      if (F.st) {
+        /* benzinlik: koşarak tuvalete, kapı kapanır, rahatlamış çıkış */
+        const T1 = 2.6,
+          T2a = 3.3,
+          T3 = 7.6,
+          dX = X + m * 2.1,
+          s0 = X - m * 0.9,
+          nt = NF > 0.5,
+          P2 = (k, o, x, y, s) => {
+            const q = (a && a.prop(k, 0, 0, o)) || L["P" + k];
+            if (q) a.put(cx, (L["P" + k] = q), x, y, s);
+          };
+        /* saçak ve direkler */
+        cx.fillStyle = nt ? "#55504a" : "#d9d2c2";
+        cx.fillRect(0, H * 0.735, W, H * 0.03);
+        cx.fillStyle = "#8d9296";
+        cx.fillRect(X - m * 3.0, H * 0.2, m * 0.13, Y - m * 0.3 - H * 0.2);
+        cx.fillRect(X - m * 0.05, H * 0.2, m * 0.13, Y - m * 0.3 - H * 0.2);
+        cx.fillStyle = "#f3e4c3";
+        cx.fillRect(-9, H * 0.135, X + m * 0.45, H * 0.09);
+        cx.fillStyle = "#d9531e";
+        cx.fillRect(-9, H * 0.185, X + m * 0.45, H * 0.016);
+        cx.fillStyle = "#2f7f7a";
+        cx.fillRect(-9, H * 0.201, X + m * 0.45, H * 0.024);
+        P2("pump", {}, X - m * 0.35, Y - m * 0.32, m);
+        const slam = t > T1 ? Math.max(0, 1 - (t - T1) / 0.35) : 1,
+          od = t < T1 - 0.55 ? 0 : t < T1 ? Math.min(1, (t - T1 + 0.55) / 0.3) : t < T3 ? slam : Math.min(1, (t - T3) / 0.4),
+          sk = t > T1 + 0.3 && t < T1 + 0.6 ? Math.sin(t * 70) * m * 0.015 : 0,
+          inn = t > T1 && t < T3 + 0.3;
+        P2("wcs", { o: Math.round(od * 8), d: inn ? 1 : 0 }, dX + sk, Y - m * 0.22, m * 0.94);
+        car(false, X - m * 1.75, Y + m * 0.02, m * 0.95, 0);
+        const ev1 = (k, at, f) => {
+          if (t >= at && !(F["e" + k] || 0)) {
+            F["e" + k] = 1;
+            f();
+          }
+        };
+        if (t < T1) {
+          /* koşu: hızlı bacaklar, eller önde, zıplayan gövde */
+          const q = t / T1,
+            e = q * q * 0.35 + q * 0.65,
+            mx = s0 + (dX - s0) * e,
+            up = Math.abs(Math.sin(t * 9)) * m * 0.07;
+          cx.fillStyle = "rgba(0,0,0,.3)";
+          cx.beginPath();
+          cx.ellipse(mx, Y - m * 0.02, m * 0.34, m * 0.06, 0, 0, 6.3);
+          cx.fill();
+          const bs = Math.sin(t * 18);
+          man("g", me({ y: 1.25, rn: 1, w: q8(t, 18), l: 0.55 + Math.round(bs * 3) * 0.06, r: 0.55 - Math.round(bs * 3) * 0.06, le: 0.75, re: 0.75, b: 0.3, bl: 1, hp: -0.3 }), mx, Y - m * 0.04 - up, m);
+          for (let i = 0; i < 5; i++) {
+            const z = (t * 2.2 + i * 0.2) % 1;
+            cx.fillStyle = "rgba(120,190,235," + (0.95 - z) + ")";
+            cx.beginPath();
+            cx.ellipse(mx - m * (0.12 + z * 0.55), Y - m * (1.72 + Math.sin(z * 3) * 0.22 - i * 0.02) - up, m * 0.026, m * 0.04, 0.8, 0, 6.3);
+            cx.fill();
+            cx.fillStyle = "rgba(200,185,160," + 0.5 * (1 - z) + ")";
+            cx.beginPath();
+            cx.arc(mx - m * (0.25 + z * 0.7), Y - m * (0.05 + z * 0.12), m * (0.04 + z * 0.08), 0, 6.3);
+            cx.fill();
+          }
+          if (Math.floor(t * 5.6) !== hit0) {
+            hit0 = Math.floor(t * 5.6);
+            S("gravel", 0.4, 1.35);
+          }
+        } else if (t > T3 + 0.35) {
+          const q = (t - T3 - 0.35) / (fy.dur - T3 - 0.35);
+          man("g", me({ y: q < 0.25 ? 0 : -1.05, w: q < 0.25 ? 0 : q8(t, 6), l: q < 0.25 ? 2.5 : 0.25, r: q < 0.25 ? 2.5 : -0.25, le: q < 0.25 ? 0.5 : 0.3, re: q < 0.25 ? 0.5 : 0.3, hp: q < 0.25 ? -0.25 : 0 }), dX - m * Math.max(0, q - 0.25) * 2.6, Y - m * 0.03, m);
+        }
+        ev1(1, T1 - 0.5, () => S("door", 0.5, 1.2));
+        ev1(2, T1 + 0.3, () => S("door", 0.95, 0.9));
+        ev1(3, T2a + 0.3, () => S("tea", 0.35, 0.9));
+        ev1(4, T3 - 1.9, () => S("flush", 0.7, 1));
+        ev1(5, T3, () => S("door", 0.5, 1.1));
+        const sy = t < T1 ? Lz("Yetiş, yetiş!", "Hurry, hurry!") : t > T2a && t < T3 - 1.9 ? Lz("Ohh be...", "Phew...") : t > T3 + 0.35 && t < T3 + 1.6 ? Lz("Dünya varmış!", "What a relief!") : "";
+        if (sy) {
+          const fs = m * 0.2,
+            bx = t < T1 ? s0 + (dX - s0) * ((t / T1) ** 2 * 0.35 + (t / T1) * 0.65) : dX,
+            by = Y - m * (t > T2a && t < T3 ? 1.55 : 2.2);
+          cx.font = "700 " + fs + "px AK,system-ui,sans-serif";
+          cx.textAlign = "center";
+          cx.textBaseline = "middle";
+          const w = cx.measureText(sy).width + fs * 1.2;
+          cx.fillStyle = "#fffaf0";
+          cx.strokeStyle = "#3a2416";
+          cx.lineWidth = 2.5;
+          cx.beginPath();
+          cx.roundRect(bx - w / 2, by - fs * 0.85, w, fs * 1.7, fs * 0.6);
+          cx.fill();
+          cx.stroke();
+          cx.fillStyle = "#3a2416";
+          cx.fillText(sy, bx, by + 1);
+        }
+        cap(Lz("Tuvalet molası, ", "Toilet break, ") + Math.max(1, Math.ceil(fy.dur - t)) + Lz(" sn", " s"), p);
+      } else {
+        /* yol kenarında çalının yanında, sansürlü */
+        car(false, X - m * 1.35, Y, m, 0);
+        const f = ZCH.g === "f",
+          bx = X + m * 2.1,
+          go = 1.5,
+          out = fy.dur - 1.5,
+          bush = (k, dx, dy, s) => {
+            const q = (a && a.prop("bush", k, 0)) || L["bw" + k];
+            if (q) a.put(cx, (L["bw" + k] = q), bx + m * dx, Y - m * dy, m * s);
+          };
+        bush(1, 0.75, 0.12, 1.7);
+        bush(0, -0.55, 0.16, 1.3);
+        if (t < go) man("g", me({ y: 1.4, w: q8(t, 11), l: 0.45, r: -0.45, b: 0.14 }), X + m * (0.2 + (t / go) * 1.9), Y - m * 0.02, m);
+        else if (t > out) man("g", me({ y: -1.4, w: q8(t, 7), l: 0.25, r: -0.25 }), bx - m * ((t - out) / 1.5) * 1.9, Y - m * 0.02, m);
+        else {
+          const lk = [0, 0.7, 0.7, 0, -0.7, 0][Math.floor(t * 1.1) % 6],
+            by = Math.sin(t * 2.2) * 0.02;
+          if (f) man("g", me({ y: 0.35, sq: 1, l: 1.1, r: 1.1, le: 0.35, re: 0.35, hy: lk, bl: 1, hp: -0.25 }), bx, Y - m * 0.02, m);
+          else man("g", me({ y: 2.55, l: 0.62, r: 0.62, le: 0.95, re: 0.95, b: -0.05, hy: lk, hp: lk ? 0 : 0.3 }), bx, Y - m * 0.02, m);
+          /* mozaik sansür */
+          const cw = m * (f ? 0.92 : 0.66),
+            ch = m * (f ? 0.62 : 0.5),
+            x0 = bx - cw / 2,
+            y0 = Y - m * (f ? 0.66 : 1.2) + by * m,
+            n = 9,
+            r = Math.round((ch / cw) * n),
+            C2 = [ZCH.skin, ZCH.shirt, "#2c3a52", "#6f9a4f", "#8a7a66", "#c9b48e"];
+          for (let i = 0; i < n; i++)
+            for (let k = 0; k < r; k++) {
+              cx.fillStyle = C2[Math.floor(hs(i * 13 + k * 37 + Math.floor(t * 7) * 3) * C2.length)];
+              cx.fillRect(x0 + (i * cw) / n, y0 + (k * ch) / r, cw / n + 1, ch / r + 1);
+            }
+          cx.fillStyle = "#17120f";
+          cx.fillRect(x0, y0 + ch * 0.36, cw, ch * 0.3);
+          cx.font = "700 " + ch * 0.23 + "px AK,system-ui,sans-serif";
+          cx.textAlign = "center";
+          cx.textBaseline = "middle";
+          cx.fillStyle = "#fff";
+          cx.fillText(Lz("SANSÜR", "CENSORED"), bx, y0 + ch * 0.52);
+          if (Math.floor(t * 0.62) !== hit0) {
+            hit0 = Math.floor(t * 0.62);
+            S("tea", 0.45, 0.95);
+          }
+        }
+        bush(2, f ? 0.95 : 0.6, -0.08, f ? 0.8 : 0.9);
+        cap(Lz("Tuvalet molası, ", "Toilet break, ") + Math.max(1, Math.ceil(fy.dur - t)) + Lz(" sn", " s"), p);
+      }
+    };
+    {
+      const r0 = renderFerry;
+      renderFerry = function () {
+        if (fy && fy.F && fy.F.wc && A3()) return scene();
+        r0();
+      };
+    }
     /* istasyonda her zaman WC var: ihtiyaç %25 olunca düğme çıkar */
     const atSt = () => mod(Math.floor(pos / SL), STN) >= ZS && px > 1.1,
       wcRun = () => {
@@ -22840,7 +23097,7 @@
         const s = atSt(),
           ok = play && !fy && !G.dataset.s && !foot && bladder > (s ? 25 : 60) && speed < MS * 0.12;
         if (wcb.hidden === ok) wcb.hidden = !ok;
-        stx(wcb, s ? Lz("Tuvalete gir (10 ₺)", "Use the toilet (10 ₺)") : Lz("Yol kenarında mola", "Roadside break"));
+        stx(wcb, s ? Lz("Tuvalete koş (10 ₺)", "Run to the toilet (10 ₺)") : Lz("Yol kenarında mola", "Roadside break"));
       } catch (e) {}
     }, 120);
     setInterval(() => {
@@ -22956,7 +23213,7 @@
     const lcd0 = (x, lv, dem) => (X, Y, w, h) => {
       const J = !dem && JN.cur && (JN.cur.z - pos) / SL < 900 ? JN.cur : null,
         to = dem ? "Aydın" : route.to,
-        km = dem ? 297 : Math.max(0, Math.round((route.start + route.len - pos) / UPK)),
+        km = dem ? 297 : Math.max(0, Math.round(akLeft())),
         i1 = lv ? "#ffffff" : "#1c2a14";
       if (!dem && akFlt("nav") && Math.sin(tt * 2.1) < 0.93) return T2(x, Lz("Sinyal yok", "No signal"), X + w / 2, Y + h / 2, h * 0.18, i1, "center", w * 0.94, lv ? 0 : MF);
       if (!lv) {
@@ -23991,6 +24248,266 @@
     };
   }
 
+  /* ===== v93: 01'den 81'e il turu, gerçek kavşak dönüşleri ve plaka dersleri ===== */
+  {
+    const Lz = (a, b) => (LANG === "en" ? b : a);
+    /* plaka sırasına göre: numara ne anlatır, neyle karıştırılır */
+    const DR = [
+      "Plaka numarası 1 ama başkent değil. Numaralar alfabetik sıradan gelir, başkent 06 Ankara'dır.",
+      "1954'e kadar Malatya'ya bağlıydı, sonra il oldu.",
+      "Eski adı Afyon'du. İlin adı 2000'lerde Afyonkarahisar olarak değişti.",
+      "İl adını dağdan alır ama Ağrı Dağı'nın büyük bölümü komşu il Iğdır'dadır.",
+      "Osmanlı şehzadeleri burada yetişirdi. Amasya Genelgesi 1919'da burada yayımlandı.",
+      "Başkent burası, ama en kalabalık il değil. En kalabalık il 34 İstanbul'dur.",
+      "Sadece deniz değil: Toros Dağları'ndaki Saklıkent'te kışın kayak yapılır.",
+      "Gürcistan'a açılan Sarp Sınır Kapısı bu ildedir.",
+      "Kuşadası çoğu zaman İzmir sanılır ama Aydın'ın ilçesidir.",
+      "Hem Ege'ye hem Marmara'ya kıyısı var. Ayvalık da Bandırma da bu ildedir.",
+      "Dört ayrı coğrafi bölgede toprağı olan ildir.",
+      "Adı bin göl demek ama tam bin göl yok. Ad, dağlardaki çok sayıda gölden gelir.",
+      "Buradaki Nemrut bir krater gölüdür. Heykelli Nemrut ise 02 Adıyaman'dadır.",
+      "İstanbul ile Ankara'nın arasında. Bolu Dağı Tüneli 2007'de açıldı.",
+      "Akdeniz Bölgesi'nde ama denize kıyısı yok. Göller Yöresi'ndedir.",
+      "Osmanlı'ya başkentlik yaptı, bugünkü başkent değil. O 06 Ankara'dır.",
+      "Toprağı iki kıtadadır: bir yanı Avrupa, bir yanı Asya.",
+      "Kuzeyindeki Ilgaz Dağları'nın öbür yanı Kastamonu'dur.",
+      "Hititlerin başkenti Hattuşa bu ilin topraklarındadır.",
+      "Adında deniz var ama denize kıyısı yok.",
+      "Surları ve Hevsel Bahçeleri 2015'te UNESCO Dünya Mirası oldu.",
+      "İstanbul'un fethinden önce Osmanlı'nın başkentiydi.",
+      "Eski şehir Harput tepedeydi, bugünkü Elazığ aşağıdaki ovaya kuruldu.",
+      "Fırat'ın iki ana kolundan biri olan Karasu bu ilden geçer.",
+      "Yaklaşık 1.900 metre yüksekte. Erzurum Kongresi 1919'da burada toplandı.",
+      "Adı eski ama öğrencileriyle genç bir şehirdir.",
+      "Eski adı Antep'ti. Gazi unvanı 1921'de verildi.",
+      "Kıyısının açığındaki Giresun Adası, Doğu Karadeniz'in en büyük adasıdır.",
+      "Adını eski gümüş madenlerinden alır.",
+      "Türkiye'nin güneydoğu köşesi. Hem Irak'a hem İran'a sınırı var.",
+      "İlin adı Hatay, merkezinin adı Antakya'dır. 1939'da Türkiye'ye katıldı.",
+      "Akdeniz Bölgesi'nde ama denize kıyısı yok. Eğirdir Gölü bu ildedir.",
+      "M harfiyle başlar ama sırası İ'dedir: 2002'ye kadar adı İçel'di.",
+      "En kalabalık il burası ama başkent değil. Başkent 06 Ankara'dır.",
+      "Efes Antik Kenti bu ilin Selçuk ilçesindedir.",
+      "Ermenistan sınırındaki Ani antik kenti bu ildedir.",
+      "Atatürk şapka devrimini 1925'te burada duyurdu.",
+      "Erciyes Dağı 3.900 metreyi aşan sönmüş bir yanardağdır.",
+      "Bulgaristan'a açılan Dereköy Sınır Kapısı bu ildedir.",
+      "Esnaf birliği Ahiliğin kurucusu Ahi Evran burada yaşadı.",
+      "İlin adı Kocaeli, merkezinin adı İzmit'tir.",
+      "Yüzölçümü en büyük il ama en kalabalık değil.",
+      "Büyük Taarruz'un son savaşı 30 Ağustos 1922'de Dumlupınar'da yapıldı.",
+      "Dünyadaki kuru kayısının büyük bölümü buradan çıkar.",
+      "Ege Bölgesi'nde ama denize kıyısı yok.",
+      "K harfiyle başlar ama sırası M'dedir: Kahraman unvanı 1973'te geldi, önce adı Maraş'tı.",
+      "Taş evleri Mezopotamya Ovası'na bakar. Suriye ile sınırı var.",
+      "Türkiye'nin en uzun kıyısı olan ildir.",
+      "1071 Malazgirt Savaşı bu ilin topraklarında yapıldı.",
+      "Kapadokya bir il değil, bir bölgenin adıdır. Göreme ve Ürgüp bu ildedir.",
+      "Komşusu 68 Aksaray, 1989'a kadar Niğde'ye bağlıydı.",
+      "Havalimanı Giresun ile ortaktır ve denize dolgu yapılarak kuruldu.",
+      "Türkiye'nin en çok yağış alan ilidir.",
+      "İlin adı Sakarya, merkezinin adı Adapazarı'dır.",
+      "Atatürk 19 Mayıs 1919'da burada karaya çıktı.",
+      "Tillo ilçesi, İbrahim Hakkı'nın güneş ışığı düzeneğiyle tanınır.",
+      "Türkiye'nin en kuzey ucu İnceburun buradadır.",
+      "Yüzölçümünde Konya'dan sonra ikinci büyük ildir.",
+      "Şair Namık Kemal burada doğdu.",
+      "Damlataşlarıyla ünlü Ballıca Mağarası bu ildedir.",
+      "1461'e kadar Trabzon İmparatorluğu'nun başkentiydi.",
+      "Munzur Vadisi Milli Parkı bu ildedir.",
+      "Ş harfiyle başlar ama sırası U'dadır: Şanlı unvanı 1984'te geldi, önce adı Urfa'ydı.",
+      "1953'e kadar Kütahya'ya bağlıydı.",
+      "Van Gölü Türkiye'nin en büyük gölüdür, suyu sodalıdır.",
+      "Türkiye'nin ilk milli parkı Yozgat Çamlığı 1958'de kuruldu.",
+      "Alfabetik sıranın son ili. 68'den sonrası il oluş sırasına göre gider.",
+      "Alfabetik sıra 67'de bitti. Aksaray 1989'da Niğde'den ayrılıp il oldu.",
+      "1989'da Gümüşhane'den ayrılıp il oldu.",
+      "1989'da Konya'dan ayrılıp il oldu.",
+      "1989'da Ankara'dan ayrılıp il oldu.",
+      "1990'da il oldu. Türkiye'nin petrol şehridir.",
+      "1990'da il oldu. Hem Suriye'ye hem Irak'a sınırı var.",
+      "1991'de Zonguldak'tan ayrılıp il oldu.",
+      "1992'de Kars'tan ayrılıp il oldu.",
+      "1992'de Kars'tan ayrıldı. Üç ülkeye sınırı olan tek ildir.",
+      "1995'te İstanbul'dan ayrıldı. Yüzölçümü en küçük ildir.",
+      "1995'te il oldu. Safranbolu evleri bu ildedir.",
+      "1995'te Gaziantep'ten ayrılıp il oldu.",
+      "1996'da Adana'dan ayrılıp il oldu.",
+      "Son plaka! 1999'da Bolu'dan ayrıldı, Türkiye'nin en genç ilidir.",
+    ];
+    const cO = (n) => CT.find((c) => c[0] === n),
+      pN = (n) => {
+        const c = cO(n);
+        return c && c[3] === "TR" && c[4] >= 1 && c[4] <= 81 ? c[4] : 0;
+      },
+      p2 = (n) => {
+        const p = pN(n);
+        return p ? String(p).padStart(2, "0") : "";
+      };
+    akDers = (n) => (pN(n) ? DR[pN(n) - 1] : "");
+    akPl = p2;
+
+    /* ---------- gerçek dönüşler: kavşakta yol 90 derece kırılır ---------- */
+    const n0 = akNear,
+      T1 = 34;
+    const turns = () => {
+      if (!route) return [];
+      if (route._tn && route._ts === route.start + "|" + route.len) return route._tn;
+      const R1 = (route._tn = []),
+        s = Math.round(route.start / SL),
+        e = s + Math.round(route.len / SL) - 420;
+      route._ts = route.start + "|" + route.len;
+      for (let k = s + 520, n = 0; k < e; k += 1180, n++) {
+        for (let i = k; i < k + 420; i += 13) {
+          let ok = mod(i - 60, STN) < ZS - 160;
+          for (let j = i - 50; j < i + 60 && ok; j += 2) if (jAt(j) || jAt(j + 1) || ckAt(j) || ckAt(j + 1) || mod(j - 700, 1500) < 2 || (j % 4 === 0 && n0(j))) ok = false;
+          if (route.fer && Math.abs(route.fer.z / SL - i) < 220) ok = false;
+          if (route.bd && Math.abs(route.bd.z / SL - i) < 220) ok = false;
+          if (!ok) continue;
+          R1.push({ i, d: hs(i + 71) < 0.5 ? -1 : 1 });
+          break;
+        }
+      }
+      return R1;
+    };
+    akTurns = turns;
+    const at = (i) => {
+      const L = route && route._tn ? route._tn : null;
+      if (L) for (const q of L) if (i > q.i - 40 && i < q.i + T1 + 40) return q;
+      return null;
+    };
+    akX = (i) => {
+      const q = at(i);
+      return !!q && i >= q.i - 5 && i < q.i;
+    };
+    /* 0: değil, 1: yaklaşma, 2: dönüşün içi */
+    akTz = (i) => {
+      const q = at(i),
+        k = q ? i - q.i : -99;
+      return k > -40 && k < -1 ? 1 : k >= -1 && k < T1 ? 2 : 0;
+    };
+    akNear = (i) => n0(i) || !!(at(i) && i > at(i).i - 38 && i < at(i).i + T1 + 4);
+    /* yolun doğal kıvrımı kavşakta düzleşir, dönüşte 90 derecelik yay girer */
+    {
+      const c0 = curve,
+        sm = (t) => ((t = Math.max(0, Math.min(1, t))), t * t * (3 - 2 * t));
+      curve = function (i) {
+        const q = at(i);
+        if (!q) return c0(i);
+        const k = i - q.i,
+          out = sm((-10 - k) / 28) + sm((k - T1 - 4) / 34);
+        return c0(i) * Math.min(1, out) + q.d * 11.5 * sm((k + 1) / 8) * sm((T1 - k) / 9);
+      };
+    }
+    /* kavşağın enine yolu */
+    {
+      const r0 = x5Road;
+      x5Road = function (i, dk, strip, nf, a, b) {
+        if (!akX(i)) return r0(i, dk, strip, nf, a, b);
+        const q = at(i),
+          m = (c) => mix(c, [14, 16, 22], nf * 0.8);
+        strip(-60, 60, m([139, 133, 119]));
+        strip(-60, 60, m([72, 73, 78]));
+        if (i === q.i - 3) {
+          for (let k = -14; k < 15; k++) if (Math.abs(k) > 1) strip(k * 0.9, k * 0.9 + 0.45, m([225, 222, 205]));
+        }
+        return true;
+      };
+    }
+    {
+      const x0 = x3Seg;
+      x3Seg = function (i, a, Yg, w) {
+        x0(i, a, Yg, w);
+        if (w < 5 || !route) return;
+        const q = at(i);
+        if (!q) return;
+        const k = i - q.i,
+          nt = NF > 0.5;
+        if (k === -7) {
+          /* dur çizgisi ve yaya geçidi */
+          cx.fillStyle = "rgba(240,238,228,.9)";
+          for (let j = 0; j < 8; j++) cx.fillRect(a.sx + (-0.95 + j * 0.25) * w, Yg - w * 0.02, w * 0.12, w * 0.035);
+        }
+        if (k === -34 || k === -9) {
+          const X = a.sx + 1.75 * w,
+            bw = w * 1.15,
+            bh = w * 0.5,
+            y = Yg - w * 1.15;
+          akPosts(X, y, Yg, bw, w);
+          akPanel(X, y, bw, bh, "#0f4fa0", w);
+          const pl = p2(route.to),
+            s = q.d;
+          cx.fillStyle = "#fff";
+          cx.textAlign = "center";
+          cx.textBaseline = "middle";
+          cx.font = "700 " + Math.max(6, w * 0.17) + "px AK,system-ui,sans-serif";
+          cx.fillText((pl ? pl + " " : "") + route.to, X - s * bw * 0.12, y + bh * 0.36, bw * 0.66);
+          cx.font = "500 " + Math.max(6, w * 0.1) + "px AK,system-ui,sans-serif";
+          cx.fillText(k === -34 ? Lz(s > 0 ? "300 m, sağa dön" : "300 m, sola dön", s > 0 ? "300 m, turn right" : "300 m, turn left") : Lz(s > 0 ? "Sağa dön" : "Sola dön", s > 0 ? "Turn right" : "Turn left"), X - s * bw * 0.12, y + bh * 0.74, bw * 0.66);
+          const ax = X + s * bw * 0.35,
+            r = w * 0.13,
+            ay = y + bh * 0.52;
+          cx.strokeStyle = cx.fillStyle = "#fff";
+          cx.lineWidth = w * 0.045;
+          cx.beginPath();
+          cx.moveTo(ax - s * r * 0.7, ay + r);
+          cx.lineTo(ax - s * r * 0.7, ay - r * 0.2);
+          cx.lineTo(ax + s * r * 0.2, ay - r * 0.2);
+          cx.stroke();
+          cx.beginPath();
+          cx.moveTo(ax + s * r * 0.15, ay - r * 0.75);
+          cx.lineTo(ax + s * r * 0.95, ay - r * 0.2);
+          cx.lineTo(ax + s * r * 0.15, ay + r * 0.35);
+          cx.fill();
+        }
+        /* dış kenarda kırmızı beyaz yön levhaları */
+        if (k >= 3 && k <= 27 && (k - 3) % 4 === 0) {
+          const X = a.sx - q.d * 1.42 * w,
+            s = w * 0.36,
+            y = Yg - w * 0.52;
+          cx.fillStyle = "#7d8388";
+          cx.fillRect(X - w * 0.015, y, w * 0.03, w * 0.52);
+          cx.fillStyle = nt ? "#8d1d18" : "#c4281f";
+          cx.fillRect(X - s / 2, y, s, s * 0.86);
+          cx.strokeStyle = nt ? "#d8d4c8" : "#fff";
+          cx.lineWidth = s * 0.17;
+          cx.beginPath();
+          for (const o of [-0.14, 0.16]) {
+            cx.moveTo(X + (o - 0.12 * q.d) * s, y + s * 0.12);
+            cx.lineTo(X + (o + 0.12 * q.d) * s, y + s * 0.43);
+            cx.lineTo(X + (o - 0.12 * q.d) * s, y + s * 0.74);
+          }
+          cx.stroke();
+        }
+      };
+    }
+    /* il turunda yön levhalardan gelir, kavşakta şehir seçtirilmez */
+    jList = function () {
+      return [];
+    };
+    {
+      const n1 = window.__navn;
+      if (n1) window.__navn = () => n1();
+    }
+
+    /* ---------- tur başlangıcı ---------- */
+    setTimeout(() => {
+      try {
+        if (X2.tur) return;
+        X2.tur = 1;
+        const D = X2.disc || {};
+        if (!Object.keys(D).some((k) => DSC[k]) && ST.km <= 1) newRoute("Adana");
+        else if (route && !X2.q) {
+          const t = akNext(cO(route.from) || CT[0]);
+          if (t && t[0] !== route.to) newRoute(route.from, t[0]);
+        }
+        sx2();
+        save();
+      } catch (e) {}
+    }, 400);
+    /* il listesi defterde plaka sırasıyla */
+    akTour = () => CT.filter((c) => c[3] === "TR" && c[4] >= 1 && c[4] <= 81 && DSC[c[0]]).sort((a, b) => a[4] - b[4]).map((c) => c[0]);
+  }
   /* ===== v91: mola yerleri, fotoğraf defteri, gece kampı ve yol arkadaşı ===== */
   let akFoto = null;
   {
@@ -24152,7 +24669,7 @@
       route._ms = route.start;
       const s = Math.round(route.start / SL),
         e = s + Math.round(route.len / SL) - 260;
-      for (let k = s + 330, n = 0; k < e; k += 560, n++) {
+      for (let k = s + 330, n = 0; k < e; k += 1250, n++) {
         for (let i = k; i < k + 200; i += 11) {
           let ok = true;
           for (let j = i - 42; j < i + 12 && ok; j += 3) if (n0(j) || roadAt(j).length) ok = false;
@@ -24502,7 +25019,11 @@
         if (X2.flt) return void say("f" + X2.flt + k, pk({ elif: "Arabadan bir ses geldi, sağa çekelim mi?", kemal: "Bu sesi tanırım, sağa çek de bir bakalım.", zey: "Bir şey bozuldu galiba, kenara çekelim." }), 8);
         for (const q of akSpots()) {
           const d = q.i - p;
-          if (d > 40 && d < 150 && q.c !== route.from && !D[q.c]) if (say("c" + q.c + k, q.c + pk({ elif: " çok yakın. ", kemal: " göründü sayılır. ", zey: " yakında, durup çekelim. " }) + one(DSC[q.c][4]))) return;
+          if (d > 40 && d < 150 && q.c !== route.from && !D[q.c]) if (say("c" + q.c + k, q.c + pk({ elif: " çok yakın.", kemal: " göründü sayılır.", zey: " yakında, durup çekelim." }) + (akPl(q.c) ? " Plakası " + akPl(q.c) + "." : ""))) return;
+          }
+        for (const q of akTurns()) {
+          const d = q.i - p;
+          if (d > 45 && d < 90 && say("d" + q.i + k, pk({ elif: "İleride ", kemal: "Yavaşla evlat, ileride ", zey: "Dikkat, ileride " }) + (q.d > 0 ? "sağa" : "sola") + " döneceğiz.", 18)) return;
         }
         const m = molas().find((q) => q.i - p > 34 && q.i - p < 70);
         if (m && fatigue > 45 && say("m" + m.i + k, m.t + " ileride, " + pk({ elif: "bir çay içsek iyi olur.", kemal: "yorgun şoför yola çıkmaz, dur bir çay içelim.", zey: "biraz mola verelim mi?" }))) return;
@@ -24640,6 +25161,9 @@
         return true;
       };
     };
+    const Q1 = [];
+    /* bilgi: öncekinin bitmesini bekler. draw resmi hazırlar */
+    const later = (t, s, sec, draw) => Q1.push({ t, s, sec, draw });
     const olay = (t, s, sec) => {
       el.querySelector("b").textContent = t;
       el.querySelector("span").textContent = s || "";
@@ -24654,6 +25178,11 @@
     setInterval(() => {
       if (job && job()) job = null;
       if (!el.hidden && (performance.now() > end || G.dataset.s)) el.hidden = true;
+      if (el.hidden && Q1.length && play && !G.dataset.s && !fy) {
+        const q = Q1.shift();
+        olay(q.t, q.s, q.sec);
+        q.draw && q.draw();
+      }
     }, 60);
     const burst = (k, n, up) => {
       for (let i = 0; i < n; i++) akEmit(k, W / 2 + (Math.random() - 0.5) * W * 0.15, H * (0.92 - Math.random() * (up || 0.2)), W * 0.13, 1, 1, (Math.random() - 0.5) * 0.5);
@@ -24686,6 +25215,7 @@
       x3Seg = function (i, a, Yg, w) {
         x0(i, a, Yg, w);
         if (w < 6 || !route) return;
+        if (tow) towDraw(i);
         for (const q of WO) {
           if (q.i !== i) continue;
           const A = A3();
@@ -24711,26 +25241,6 @@
             P("sm", { k: "odun" }, X - u * 0.4, u, u * 0.06);
             V.flame(cx, X - u * 0.4, Yg - u * 0.02, u * 0.3, tt);
             P("sm", { k: "demlik" }, X - u * 0.4, u, u * 0.1);
-          } else if (q.k === "tow") {
-            const X = a.sx + 1.12 * w,
-              o = A.vehicle("pickup", "#e8a21a", false, 0, 0, true);
-            sh(X, u * 1.2);
-            if (o) {
-              cx.__k = cv.width / W;
-              A.put(cx, o, X, Yg, u * 1.75);
-              cx.save();
-              cx.globalCompositeOperation = "lighter";
-              const b = Math.sin(tt * 9) > 0,
-                r = u * 0.55;
-              for (const s of [-1, 1]) {
-                cx.globalAlpha = b === s > 0 ? 0.95 : 0.12;
-                cx.drawImage(akGlow("255,150,20"), X + s * u * 0.36 - r, Yg - u * 1.85 - r, r * 2, r * 2);
-              }
-              cx.restore();
-            }
-            const m = X + u * 1.75;
-            sh(m, u * 0.3);
-            P("man", MU, m, u);
           }
         }
       };
@@ -24746,8 +25256,6 @@
           fy = null;
           bladder = 0;
           blW = false;
-          S("door", 0.6);
-          setTimeout(() => S(F.st ? "flush" : "tea", 0.6), 260);
           if (F.st) pic("wcs", { o: 0, d: 0 }, 150);
           else pic("bush", undefined, 150);
           olay(Lz("Rahatladın", "What a relief"), F.st ? Lz("Tuvalet, 10 ₺", "Toilet, 10 ₺") : Lz("Yol kenarında, kimse görmedi", "By the road, nobody saw"));
@@ -24774,11 +25282,52 @@
       };
     }
 
-    /* ---------- yol yardım: usta hemen yanında ---------- */
+    /* ---------- yol yardım: çekici yoldan gelir, usta iner, bakar, kınar, tamir eder, gider ---------- */
+    let tow = null;
+    const talk = (t) => {
+      try {
+        if (muted || !window.speechSynthesis) return;
+        const u = new SpeechSynthesisUtterance(t);
+        u.lang = LANG === "en" ? "en-US" : "tr-TR";
+        u.pitch = 0.6;
+        u.rate = 0.95;
+        speechSynthesis.cancel();
+        speechSynthesis.speak(u);
+      } catch (e) {}
+    };
     akTow = () => {
-      if (!X2.dead) return;
-      const fee = Math.min(money, 750);
-      money -= fee;
+      if (!X2.dead || tow) return;
+      const fee = Math.min(money, 750),
+        pk = (L) => L[Math.floor(Math.random() * L.length)];
+      warm("tow");
+      speed = 0;
+      hazard = true;
+      tow = {
+        t: 0,
+        n: 0,
+        p: pos / SL,
+        x0: px,
+        fee,
+        z: pos / SL - 5,
+        x: px - 0.95,
+        /* saniye, kim, söz, iş */
+        L: [
+          [3.6, "u", pk([Lz("Bu araba ne?", "What is this car?"), Lz("Bu hâle nasıl geldi bu?", "How did it get like this?")])],
+          [6.4, "", "", 1],
+          [9.2, "u", pk([Lz("Sen ne yaptın buna?", "What did you do to it?"), Lz("Kim elledi buna, sen mi?", "Who touched this, you?")])],
+          [12, "b", Lz("Şey... tamir ettim", "Well... I fixed it")],
+          [14.2, "u", pk([Lz("Tamir mi? Yazık etmişsin!", "Fixed? You ruined it!"), Lz("Ayıp ayıp, arabaya yazık!", "Shame, poor car!")])],
+          [16.8, "", "", 1],
+          [19.2, "u", Lz("Oldu. Bir daha elleme, borcun ", "Done. Do not touch it again, that is ") + nf0(fee) + " ₺", 2],
+          [22, "", "", 3],
+        ],
+      };
+      S("horn", 0.25, 0.8);
+      pic("car", ["pickup", "#e8a21a"], 150);
+      olay(Lz("Yol yardım geliyor", "Roadside help is coming"), Lz("Çekici yola çıktı", "The tow truck is on its way"), 3);
+    };
+    const fixT = () => {
+      money -= tow.fee;
       X2.dead = 0;
       X2.fl = [];
       X2.flt = "";
@@ -24790,19 +25339,193 @@
         own[vt].dm = 0;
         own[vt].lost = [];
       }
-      speed = 0;
       engOn = true;
       sx2();
-      put("tow", 9);
-      warm("tow");
-      S("horn", 0.25, 0.8);
-      setTimeout(() => S("tool", 0.7), 350);
-      setTimeout(() => S("start", 0.7), 900);
-      burst("spark", 14, 0.12);
-      pic("car", ["pickup", "#e8a21a"], 150);
-      olay(Lz("Usta: “Sen ne yaptın buna?”", "Mechanic: “What did you do to it?”"), Lz("Araba çalışıyor, ", "Running again, ") + nf0(fee) + " ₺", 6);
+      S("cash", 0.6);
+      setTimeout(() => S("start", 0.7), 500);
+      pic("car", [vt, vcol, akMod()], 150);
+      olay(Lz("Araba çalışıyor", "The car runs again"), Lz("Ustaya ", "Paid ") + nf0(tow.fee) + " ₺" + Lz(" ödedin", ""), 5);
       save();
     };
+    const towTick = (dt) => {
+      const T = tow;
+      T.t += dt;
+      const e = (q) => ((q = Math.max(0, Math.min(1, q))), q * q * (3 - 2 * q)),
+        k = e(T.t / 2.7);
+      if (!T.go) {
+        if (X2.dead) {
+          speed = 0;
+          for (const j in keys) keys[j] = 0;
+        }
+        T.z = T.p - 5 + 15 * k;
+        T.x = T.x0 - 0.95 + (Math.max(0.55, Math.min(1.15, T.x0)) - T.x0 + 0.95) * e((T.t - 1.1) / 1.6);
+        while (T.n < T.L.length && T.t >= T.L[T.n][0]) {
+          const q = T.L[T.n++];
+          T.say = q[2] ? q : null;
+          T.wk = q[3] === 1;
+          if (q[1] === "u") talk(q[2]);
+          if (q[3] === 2) fixT();
+          if (q[3] === 3) {
+            T.go = 0.01;
+            S("door", 0.7);
+          }
+        }
+        if (T.wk && Math.floor(T.t * 2.2) !== T.h) {
+          T.h = Math.floor(T.t * 2.2);
+          S("impact", 0.25, 1.9 + Math.random() * 0.8);
+          burst("spark", 4, 0.12);
+        }
+        if (T.t > 2.7 && !T.dr) {
+          T.dr = 1;
+          S("door", 0.6);
+        }
+      } else {
+        T.say = null;
+        T.go += dt;
+        T.z += dt * Math.min(75, T.go * 34);
+        if (T.go > 4.5) tow = null;
+      }
+    };
+    V.tow = () => tow;
+    setInterval(() => G.classList.toggle("ak-tw", !!(tow && !tow.go)), 120);
+    /* yoldaki kesirli konum: iki parçanın arasında doğru büyüklükte */
+    const spot = (z) => {
+      if (!segs.length) return null;
+      const s = segs[Math.floor(z) - segs[0].i];
+      if (!s || !s.vis) return null;
+      const t = z - Math.floor(z),
+        w = 1 / ((1 - t) / s.a.sw + t / s.b.sw),
+        k = s.a.sw === s.b.sw ? 0 : (w - s.a.sw) / (s.b.sw - s.a.sw);
+      return { x: s.a.sx + (s.b.sx - s.a.sx) * k, y: s.a.sy + (s.b.sy - s.a.sy) * k, w };
+    };
+    const shd = (X, Y1, r) => {
+      cx.fillStyle = "rgba(0,0,0,.3)";
+      cx.beginPath();
+      cx.ellipse(X, Y1, r, r * 0.15, 0, 0, 6.3);
+      cx.fill();
+    };
+    const bub = (t, X, Y1, m) => {
+      const fs = Math.max(15, Math.min(22, m * 0.2));
+      cx.font = "700 " + fs + "px AK,system-ui,sans-serif";
+      cx.textAlign = "center";
+      cx.textBaseline = "middle";
+      const h = fs * 2,
+        w = cx.measureText(t).width + fs * 1.6,
+        x = Math.max(W * 0.2, Math.min(W * 0.84 - w, X - w / 2)),
+        tx = Math.max(x + 14, Math.min(x + w - 14, X));
+      cx.fillStyle = "#fffaf0";
+      cx.strokeStyle = "#3a2416";
+      cx.lineWidth = 2;
+      cx.beginPath();
+      cx.roundRect(x, Y1 - h, w, h, 11);
+      cx.fill();
+      cx.stroke();
+      cx.beginPath();
+      cx.moveTo(tx - 8, Y1 - 1.5);
+      cx.lineTo(tx, Y1 + 10);
+      cx.lineTo(tx + 8, Y1 - 1.5);
+      cx.fill();
+      cx.fillStyle = "#3a2416";
+      cx.fillText(t, x + w / 2, Y1 - h / 2 + 1);
+    };
+    const towDraw = (i) => {
+      const A = A3(),
+        T = tow;
+      if (!A || !T) return;
+      if (i === Math.floor(T.z)) {
+        const p = spot(T.z),
+          mv = !T.go && T.t > 1 && T.t < 2.7,
+          o = p && (A.vehicle("pickup", "#e8a21a", false, mv ? 2 : 0, 0, true) || T.o);
+        if (o) {
+          T.o = o;
+          const u = p.w * 0.19,
+            X = p.x + T.x * p.w;
+          shd(X, p.y, u * 1.2);
+          cx.__k = cv.width / W;
+          A.put(cx, o, X, p.y, u * 1.75);
+          cx.save();
+          cx.globalCompositeOperation = "lighter";
+          const b = Math.sin(tt * 9) > 0,
+            r = u * 0.55;
+          for (const s of [-1, 1]) {
+            cx.globalAlpha = b === s > 0 ? 0.95 : 0.12;
+            cx.drawImage(akGlow("255,150,20"), X + s * u * 0.36 - r, p.y - u * 1.85 - r, r * 2, r * 2);
+          }
+          cx.restore();
+        }
+      }
+      /* usta: iner, arabaya yürür, işini yapar, kınar */
+      if (!T.go && T.t > 2.9 && i === Math.floor(T.p + 6.5)) {
+        const p = spot(T.p + 6.5);
+        if (!p) return;
+        const u = p.w * 0.19,
+          k = Math.min(1, (T.t - 2.9) / 1.2),
+          X = p.x + (T.x + 0.95 - 0.33 * k) * p.w,
+          q = Math.floor(T.t * 5) % 4,
+          c = T.say && T.say[1] === "u",
+          o = Object.assign({ u: 1, c: "#2c4f7c", p: "#22344f", h: "#3b3a38", sk: "#d49a6a", tool: 1 }, k < 1 ? { y: -0.9, w: 0.01 + Math.round(((T.t * 7) % 6.283) * 1.27) / 1.27, l: 0.25, r: -0.25 } : T.wk ? { y: -0.9, b: 0.62, r: 1.1 + [0, 0.18, 0.32, 0.18][q], l: 1.25, re: 0.5, le: 0.5, hp: 0.15 } : { y: -0.35, tool: 0, l: c && q % 2 ? 1.3 : 0.25, le: 0.9, lo: 0.7, r: 0.25, re: 0.9, ro: 0.7, hy: c ? [-0.35, 0, 0.35, 0][Math.floor(T.t * 4) % 4] : 0 }),
+          m = A.prop("man", 0, 0, o) || T.m;
+        shd(X, p.y, u * 0.3);
+        if (m) {
+          T.m = m;
+          cx.__k = cv.width / W;
+          A.put(cx, m, X, p.y, u);
+        }
+        T.hx = X;
+        T.hy = p.y - u * 2;
+        T.u = u;
+      }
+    };
+    /* sözler her şeyin üstünde */
+    {
+      const r0 = render;
+      render = function () {
+        r0.apply(this, arguments);
+        if (!tow || !tow.say || G.dataset.s || !play) return;
+        const T = tow;
+        cx.save();
+        if (T.say[1] === "u") bub(T.say[2], T.hx || W * 0.6, (T.hy || H * 0.45) - 12, T.u || 80);
+        else bub(T.say[2], W * 0.5, H * 0.6, T.u || 80);
+        cx.restore();
+      };
+    }
+
+    /* ---------- keşif: şehrin yerinden geçerken ders ve bilgi ---------- */
+    const plate = (n) => {
+      const x = el.firstChild.getContext("2d");
+      x.clearRect(0, 0, 128, 112);
+      x.fillStyle = "#17191b";
+      x.beginPath();
+      x.roundRect(6, 24, 116, 64, 9);
+      x.fill();
+      x.fillStyle = "#fff";
+      x.beginPath();
+      x.roundRect(9, 27, 110, 58, 7);
+      x.fill();
+      x.fillStyle = "#0d47a1";
+      x.beginPath();
+      x.roundRect(9, 27, 26, 58, [7, 0, 0, 7]);
+      x.fill();
+      x.fillStyle = "#fff";
+      x.font = "700 16px AK,Arial,sans-serif";
+      x.textAlign = "center";
+      x.fillText("TR", 22, 78);
+      x.fillStyle = "#17191b";
+      x.font = "700 54px AK,Arial,sans-serif";
+      x.textBaseline = "middle";
+      x.fillText(n, 78, 58);
+    };
+    const learn = (c) => {
+      const o = akDisc(c);
+      if (!o) return;
+      const n = akPl(c),
+        ds = akDers(c),
+        F = String(DSC[c][4]);
+      if (LANG !== "en" && ds) later(n + " " + c + "  +" + nf0(o.r) + " ₺", ds, 9, () => plate(n));
+      later(DSC[c][2], F, Math.max(8, Math.min(12, F.length * 0.075)), () => pic("scene", { k: DSC[c][0], o: DSC[c][1] }, 300));
+      if (o.done) later(o.R[0] + Lz(" bölgesi tamamlandı", " region complete"), "+5.000 ₺", 5);
+    };
+    V.learn = learn;
 
     /* ---------- mola: iki seçenek, yolda ---------- */
     const mn = document.createElement("div");
@@ -24874,7 +25597,12 @@
             save();
           }
         }
+        if (tow) towTick(dt);
         u0(dt);
+        if (!G.dataset.s && route && X2.tutDone) {
+          const p = pos / SL;
+          for (const q of akSpots()) if (!X2.disc[q.c] && p > q.i + 1 && p < q.i + 40) learn(q.c);
+        }
         acc += dt;
         if (acc > 0.2) {
           acc = 0;
@@ -24913,7 +25641,7 @@
     }
     if (fy) {
       fy.t += dt;
-      endFerry();
+      if (fy.t >= fy.dur || !(fy.F && fy.F.wc)) endFerry();
     } else if (play) update(dt);
     else {
       skyOff += dt * 0.05;
