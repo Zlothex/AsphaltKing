@@ -23,6 +23,7 @@ Ok tuşları veya WASD sürüş, H korna, U dörtlü, L far, V kamera, X el fren
 
 ## Son sürümde
 
+- Tam ekran animasyonlu sahneler kalktı: tuvalet, tamir, yıkama, yol yardım, mola, kamp ve keşif artık yolda, anında olur
 - Yol üstünde çay bahçesi ve lokantalar: mola ver, yörenin yemeğini tat
 - Fotoğraf defteri: her şehirde vizörü ortala, yıldız topla
 - Gece kampı: hava kararınca sağa çek, çadır kur, ateş yak, uyu
@@ -32,7 +33,6 @@ Ok tuşları veya WASD sürüş, H korna, U dörtlü, L far, V kamera, X el fren
 - Kontak anahtarı (klavyede K, basılı tut), eski araba bazen zor çalışır
 - Dik tutulan telefonda oyun kendiliğinden yatay çizilir; menüde "Telefona ekle" kısayolu
 - Başta sürücü seçimi, garajdan değiştirilebilir
-- Benzinlikte koşarak tuvalet, yol kenarında sansürlü mola
 - Telefonlar (Tıngır 110'dan Zirve Pro'ya) ve garajdan alınan Tosbağa
 - Başlık yazı tipi: Oleo Script (SIL Open Font License)
 - Yerli Canavar: yalnızca son seviyede (50) garajdan alınır
