@@ -23,6 +23,11 @@ Ok tuşları veya WASD sürüş, H korna, U dörtlü, L far, V kamera, X el fren
 
 ## Son sürümde
 
+- Yol yardım sahnesi: çekici öne yanaşır, halatla arabayı sağa çeker; usta arızaya göre konuşur, orada tamir eder. Sözler yazıyla görünür, "Geç" ile atlanır
+- İki şeritli trafik: araçlar öndekine göre hız ve aralık ayarlar, fren yapınca stop yanar, yavaşı sollayıp sağa döner; dolmuş ve otobüs durakta durur
+- Şehirde kaldırım, park etmiş araçlar, çöp kutuları, konteynerler, banklar ve duraklar; yoğunluk sokaktan sokağa değişir
+- Kare hızı göstergesi (ayarlardan kapanır). Uzun süre düşükse sırayla yansıma çözünürlüğü, gölge ve yağmur damlası azalır, rahatlayınca geri gelir
+- Tuğla, pas ve boya çizikleri: renk, pürüzlülük ve normal haritaları gerçek ölçülerle (tuğla 19x5 cm)
 - Kent dokusu: 6 mimaride 24 bina, 3-12 kat, 16 cephe rengi; cam, balkon, perde ve direkler InstancedMesh ile çoğaltılır, her kopyanın yeri, boyu ve rengi ayrıdır
 - Her kasabanın kendi bina dizisi var; aynı bina son 11 parselde tekrar etmez, merkez yüksek, kenar alçaktır
 - Gece her pencere ayrı yanar; 4 çeşit sokak lambası, her kasabada biri
