@@ -19,3 +19,12 @@ Ok tuşları veya WASD sürüş, H korna, U dörtlü, L far, V kamera, X el fren
 - İl verileri: turkiye-api, Ubeyde Emir Özdemir (MIT).
 - Yazı tipi: Barlow Condensed (OFL). Simgeler: Material Design Icons (Apache 2.0).
 - Keşif kartlarındaki fotoğraflar Openverse üzerinden, sahibi ve lisansıyla birlikte gösterilir.
+
+## Son sürümde
+
+- Kontak anahtarı (klavyede K, basılı tut), eski araba bazen zor çalışır
+- Dik tutulan telefonda oyun kendiliğinden yatay çizilir; menüde "Telefona ekle" kısayolu
+- Başta sürücü seçimi, garajdan değiştirilebilir
+- Benzinlikte koşarak tuvalet, yol kenarında sansürlü mola
+- Telefonlar (Tıngır 110'dan Zirve Pro'ya) ve garajdan alınan Tosbağa
+- Başlık yazı tipi: Oleo Script (SIL Open Font License)

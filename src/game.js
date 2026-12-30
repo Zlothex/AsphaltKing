@@ -788,8 +788,8 @@
 
   const ALL = CT.map((c) => c[0]);
   const VT = {
-    tosba: { ms: 0.95, tank: 40, cons: 0.26, name: "Tosbağa", cls: 3 },
-    emektar: { ms: 1.08, tank: 45, cons: 0.3, name: "Emektar", cls: 3 },
+    tosba: { ms: 1.12, tank: 40, cons: 0.55, name: "Tosbağa", cls: 3 },
+    emektar: { ms: 1.08, tank: 45, cons: 0.62, name: "Emektar", cls: 3 },
     sedan: { ms: 1.2, tank: 55, cons: 0.32, name: "Sedan", cls: 3 },
     hatch: { ms: 1.2, tank: 45, cons: 0.28, name: "Hatchback", cls: 3 },
     taxi: { ms: 1.2, tank: 55, cons: 0.34, name: "Taksi", cls: 3 },
@@ -804,7 +804,7 @@
     truck: { ms: 1, tank: 150, cons: 1, name: "Tır", cls: 1 },
     tanker: { ms: 0.95, tank: 160, cons: 1.05, name: "Tanker", cls: 1 },
   };
-  const TW = ["tosba", "tosba", "tosba", "sedan", "sedan", "sedan", "sedan", "hatch", "hatch", "hatch", "taxi", "sport", "pickup", "pickup", "van", "truck", "truck", "tanker", "minibus"];
+  const TW = ["sedan", "sedan", "sedan", "sedan", "hatch", "hatch", "hatch", "taxi", "sport", "pickup", "pickup", "van", "truck", "truck", "tanker", "minibus"];
   const SPC = { taxi: "#f5c518", police: "#eceff1", ambulance: "#f5f5f5", minibus: "#f5f5f5", garbage: "#2e7d32", tanker: "#b0bec5", bus: "#c62828" };
   const FARE = { 1: [1200, 500], 2: [700, 300], 3: [450, 200] },
     PAYK = { 1: 5, 2: 2.5, 3: 1.2 };
@@ -1549,8 +1549,8 @@
         return false;
       }
     })();
-    const k = hdOn ? W / Math.min(1920, Math.max(W, W * (devicePixelRatio || 1))) : Math.max(1, H / 200);
-    cv.classList.toggle("hd", hdOn);
+    const k = hdOn ? W / Math.min(1920, Math.max(W, W * (devicePixelRatio || 1))) : Math.max(1, H / 540);
+    cv.classList.add("hd");
     cv.width = Math.max(1, Math.round(W / k));
     cv.height = Math.max(1, Math.round(H / k));
     cx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
@@ -1652,7 +1652,7 @@
     tInv = e.target.checked;
   };
   function onTilt(e) {
-    const a = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+    const a = window.__rot ? 90 : (screen.orientation && screen.orientation.angle) || window.orientation || 0;
     const v = a === 90 ? e.beta : a === -90 || a === 270 ? -e.beta : a === 180 ? -e.gamma : e.gamma;
     if (v == null) return;
     if (tBase === null) tBase = v;
@@ -2866,7 +2866,7 @@
         }
       }
     }
-    hr = LW.on ? liveHr() : (hr + (dt * 24) / 360) % 24;
+    hr = LW.on ? liveHr() : (hr + dt * 0.0125) % 24;
     if (NF > 0.55 && !lightsOn && !lHint) {
       lHint = true;
       toast("💡 Karanlık bastı: farları aç");
@@ -3011,7 +3011,14 @@
     return (AKG[c] = k);
   }
   const AKS2 = { truck: 1.18, tanker: 1.18, garbage: 1.16, fire: 1.16, bus: 1.16, coach: 1.18, van: 1.06, minibus: 1.08, ambulance: 1.08, suv: 1.04, pickup: 1.02 };
-  let akMod = () => "{}",
+  const MINE = (t) => t === "emektar" || t === "tosba";
+  /* oyuncunun görünüşü her sahnede aynı */
+  const akMe = (o) => Object.assign({ f: ZCH.g === "f" ? 1 : 0, hs: ZCH.hs || "s", sk: ZCH.skin || "#e0ac7e", c: ZCH.shirt || "#2f6fb0", h: ZCH.hair || "#2e211a" }, o);
+  let akBoard = null;
+  let akPh = () => 4,
+    akPhone = null,
+    akShop = null,
+    akMod = () => "{}",
     akNeon = () => "",
     akBreak = null,
     akGarage = null,
@@ -3121,21 +3128,25 @@
     if (!a || !col || col[0] !== "#") return false;
     const big = !!flat3 || (X === 0 && Y === 0),
       w = w0 * (AKS2[t] || 1),
-      pt = t === "emektar" ? akMod() : big ? PT | 0 : 0;
+      pt = MINE(t) ? akMod() : big ? PT | 0 : 0;
     let y = flat3 ? 0 : AKM ? 0 : akYaw(X, big),
       o = null;
+    if (MINE(t) && big && !(akLast && akLast[0] === t)) a.frame(4, NF > 0.5); /* kendi araban ilk karede hazır */
     for (;;) {
       o = a.vehicle(t, col, FRONT, y, pt, big);
       if (o || !y) break;
       y -= Math.sign(y);
     }
     /* yeni görünüş hazırlanana kadar son hazır Emektar çizilir */
-    if (t === "emektar" && big && !FRONT) o = o ? (akLast = o) : akLast;
+    if (MINE(t) && big && !FRONT) {
+      if (o) akLast = [t, o];
+      else if (akLast && akLast[0] === t) o = akLast[1];
+    }
     if (!o) return false;
     AKD = true;
     cx.__k = cx === cxH ? 1 : cv.width / W;
-    if (t === "emektar") akUnder(cx, X, Y - w * 0.06, w * 1.05, 0.55 + NF * 0.45);
-    const fv = t === "emektar" ? (big ? Math.min(1, speed / MS) : 0) : 0;
+    if (t === vt && MINE(t)) akUnder(cx, X, Y - w * 0.06, w * 1.05, 0.55 + NF * 0.45);
+    const fv = MINE(t) ? (big ? Math.min(1, speed / MS) : 0) : 0;
     if (o.fl && !FRONT) akFlags(cx, o, X, Y, w, fv, tt);
     a.put(cx, o, X, Y, w);
     if (o.fl && FRONT) akFlags(cx, o, X, Y, w, fv, tt);
@@ -3159,7 +3170,7 @@
       cx.globalAlpha = 1;
       cx.globalCompositeOperation = g0;
     }
-    if (big && PL && o.pl && !flat3 && t !== "emektar") {
+    if (big && PL && o.pl && !flat3 && !MINE(t)) {
       const pw = o.pw * w * 1.12,
         ph = pw * 0.25,
         x = X + o.pl[0] * w,
@@ -3209,6 +3220,7 @@
     const T3 = a.road(),
       Gd = a.ground(),
       cz = pos - (fp ? 700 : 1400 * CD),
+      KP = cv.width / W,
       yM = fp ? H * 0.8 : H,
       step = X2.gfx > 1 ? 1.5 : 2.5;
     let prev = 1e9;
@@ -3224,8 +3236,11 @@
         n = Math.max(1, Math.ceil((bot - top) / step)),
         dh = (bot - top) / n;
       for (let k = 0; k < n; k++) {
-        const y = top + dh * k,
-          t = (y + dh / 2 - B.sy) / (A.sy - B.sy),
+        /* satırlar cihaz pikseline oturur, üst üste binmez: yolda yatay çizgi kalmaz */
+        const y = Math.round((top + dh * k) * KP) / KP,
+          hh = Math.round((top + dh * (k + 1)) * KP) / KP - y;
+        if (hh <= 0) continue;
+        const t = (y + hh / 2 - B.sy) / (A.sy - B.sy),
           sw = B.sw + (A.sw - B.sw) * t,
           sx = B.sx + (A.sx - B.sx) * t,
           z = (CD * RW * W) / 2 / sw,
@@ -3233,13 +3248,13 @@
           f = Math.min(1, (sw - W * 0.05) / (W * 0.16)),
           v = (((-wz / 1500) % 1) + 1) % 1;
         cx.globalAlpha = f;
-        if (r !== 5) cx.drawImage(T3, 0, v * 255, 256, 1, sx - sw * 1.2, y, sw * 2.4, dh + 0.6);
+        if (r !== 5) cx.drawImage(T3, 0, v * 255, 256, 1, sx - sw * 1.2, y, sw * 2.4, hh);
         if (sw > W * 0.1 || X2.gfx > 1) {
           cx.globalAlpha = f * (bio(s.i) === 5 ? 0.35 : 0.8);
           const v2 = (((-wz / 2600) % 1) + 1) % 1,
             tw = sw * 2.6;
-          for (let x = sx + sw * 1.2; x < W; x += tw) cx.drawImage(Gd, 0, v2 * 255, 256, 1, x, y, tw, dh + 0.6);
-          for (let x = sx - sw * 1.2 - tw; x > -tw; x -= tw) cx.drawImage(Gd, 0, v2 * 255, 256, 1, x, y, tw, dh + 0.6);
+          for (let x = sx + sw * 1.2; x < W; x += tw) cx.drawImage(Gd, 0, v2 * 255, 256, 1, x, y, tw, hh);
+          for (let x = sx - sw * 1.2 - tw; x > -tw; x -= tw) cx.drawImage(Gd, 0, v2 * 255, 256, 1, x, y, tw, hh);
         }
       }
     }
@@ -4178,8 +4193,12 @@
       const strip = (k1, k2, col) => {
         cx.fillStyle = col;
         cx.beginPath();
-        cx.moveTo(a.sx + k1 * a.sw, a.sy + 1.2);
-        cx.lineTo(a.sx + k2 * a.sw, a.sy + 1.2);
+        /* 1,2 piksellik taşma kenar eğimini izler, çizgiler basamak yapmaz */
+        const e = Math.min(1, 1.2 / (a.sy - b.sy)),
+          X1 = a.sx + k1 * a.sw,
+          X2k = a.sx + k2 * a.sw;
+        cx.moveTo(X1 + (X1 - b.sx - k1 * b.sw) * e, a.sy + 1.2 * Math.min(1, a.sy - b.sy));
+        cx.lineTo(X2k + (X2k - b.sx - k2 * b.sw) * e, a.sy + 1.2 * Math.min(1, a.sy - b.sy));
         cx.lineTo(b.sx + k2 * b.sw, b.sy);
         cx.lineTo(b.sx + k1 * b.sw, b.sy);
         cx.fill();
@@ -4283,10 +4302,12 @@
               cx.fillRect(X - 0.09 * w, Yg - 0.56 * w, 0.1 * w, 0.012 * w);
               if (NF > 0.3) {
                 const gr = cx.createRadialGradient(X - 0.08 * w, Yg - 0.55 * w, 1, X - 0.08 * w, Yg - 0.55 * w, w * 0.3);
-                gr.addColorStop(0, "rgba(255,230,150," + NF * 0.7 + ")");
+                gr.addColorStop(0, "rgba(255,244,214," + NF * 0.85 + ")");
+                gr.addColorStop(0.07, "rgba(255,226,150," + NF * 0.32 + ")");
+                gr.addColorStop(0.4, "rgba(255,226,150," + NF * 0.07 + ")");
                 gr.addColorStop(1, "rgba(255,230,150,0)");
                 cx.fillStyle = gr;
-                cx.fillRect(X - 0.4 * w, Yg - 0.9 * w, 0.6 * w, 0.7 * w);
+                cx.fillRect(X - 0.38 * w, Yg - 0.85 * w, 0.6 * w, 0.6 * w);
               }
             }
             if (mod(i, 420) === 180) {
@@ -4344,8 +4365,8 @@
             cx.textBaseline = "middle";
             cx.fillText(txt, X, Yg - w * 0.645, w * 0.76);
           };
-          if (si === ZS - 400) sign("Akaryakıt 1 km", "#0b4ea2", 1.3);
-          if (si === ZS - 50) sign("Akaryakıt 200 m", "#0b4ea2", 1.3);
+          if (si === ZS - 400) sign("Akaryakıt 4 km", "#0b4ea2", 1.3);
+          if (si === ZS - 50) sign("Akaryakıt 500 m", "#0b4ea2", 1.3);
           if (mod(i, 600) === 150) sign("Radarla hız kontrolü", "#0b4ea2", 1.3);
           if (mod(i, 900) === 260) sign("HGS 1 km", "#0b4ea2", 1.3);
           if (F) {
@@ -6955,7 +6976,7 @@
   function etaMin() {
     const rem = Math.max(0, route.start + route.len - pos),
       v = Math.max(avgV, MS * 0.25);
-    return Math.max(1, Math.ceil(rem / v / 60));
+    return Math.max(1, Math.round((rem / UPK / ((Math.max(v, MS * 0.7) / MS) * 120)) * 60));
   }
   function fmtMin(t) {
     t = Math.floor(t / 60);
@@ -7169,7 +7190,7 @@
     const v = hs(Math.floor(i / 1500) + 201);
     const b = v < 0.14 ? 0 : v < 0.32 ? 1 : v < 0.48 ? 2 : v < 0.62 ? 3 : v < 0.75 ? 4 : v < 0.88 ? 5 : 6,
       z = akZone();
-    if (b === 0 && !z.sea) return 1;
+    if (b === 0 && !akCoast(i)) return 1;
     if (b === 5 && !z.cold) return z.south ? 6 : 3;
     if ((b === 2 || b === 4) && z.north) return b === 2 ? 1 : 3;
     return b;
@@ -7179,6 +7200,16 @@
     AKE = [25, 75, 36, 4, 76, 65, 30, 49, 12, 13, 58, 24, 69, 8];
   let akZR = null,
     akZ = { sea: 0, cold: 0, south: 0, north: 0 };
+  /* deniz ve palmiye yalnızca kıyı iline yakın kesimde */
+  function akCoast(i) {
+    if (!route || !akZone().sea) return false;
+    const cs = (n) => {
+        const c = CT.find((q) => q[0] === n);
+        return !!c && (AKS.includes(c[4]) || AKN.includes(c[4]) || [34, 17, 10, 77, 16].includes(c[4]));
+      },
+      f = (i * SL - route.start) / route.len;
+    return (cs(route.from) && f < 0.3) || (cs(route.to) && f > 0.72);
+  }
   function akZone() {
     if (!route || akZR === route) return akZ;
     akZR = route;
@@ -9436,7 +9467,7 @@
   }
   function jnHtml(j, d) {
     return (
-      '<div class="jt">🔀 KAVŞAK · ' +
+      '<div class="jt">KAVŞAK · ' +
       d +
       ' km</div><div class="jr">' +
       (j.L ? '<button data-a="L"><span>◀ ' + j.L + "</span><small>" + j.Lk + " km</small></button>" : "<button disabled><span>◀ —</span></button>") +
@@ -9514,7 +9545,7 @@
       if (JN.tm <= 0) {
         JN.tm = 0.4;
         const t = jn.querySelector(".jt");
-        if (t) t.textContent = "🔀 KAVŞAK · " + Math.max(0, (cur.z - pos) / UPK).toFixed(0) + " km";
+        if (t) t.textContent = "KAVŞAK · " + Math.max(0, (cur.z - pos) / UPK).toFixed(0) + " km";
       }
     }
   }
@@ -9610,7 +9641,7 @@
   function houseA(X, Yg, w, i, sd, nf) {
     {
       const A = ZARCH[ZTH.a] || ZARCH.mar;
-      if (A.k !== "cone" && akProp("house", 0, X + sd * w * 0.35, Yg, w * 0.72, { w: akHex(A.w[Math.floor(hs(i + sd * 3) * A.w.length)]), r: akHex(A.r), k: A.k, lit: NF > 0.45 && hs(i + 77) > 0.3 ? 1 : 0 })) return;
+      if (A.k !== "cone" && akProp("house", 0, X + sd * w * 0.35, Yg, w * 0.72, { w: hs(i + sd * 9) < 0.45 && A.k !== "steep" && A.k !== "dome" ? ["#d9b48a", "#c9d2c4", "#e6cfa6", "#c98f74", "#b9c6cf"][Math.floor(hs(i + sd * 5) * 5)] : akHex(A.w[Math.floor(hs(i + sd * 3) * A.w.length)]), r: akHex(A.r), k: A.k === "flat" && hs(i + sd * 7) < 0.6 ? "tile" : A.k, lit: NF > 0.45 && hs(i + 77) > 0.3 ? 1 : 0 })) return;
     }
     const A = ZARCH[ZTH.a] || ZARCH.mar,
       wl = A.w[Math.floor(hs(i + sd * 3) * A.w.length)],
@@ -10825,7 +10856,8 @@
     const x2 = x3Seg;
     x3Seg = function (i, a, Yg, w) {
       x2(i, a, Yg, w);
-      if (w < 10 || G.dataset.s || i % 210 !== 90) return;
+      if (w < 10 || i % 210 !== 90) return;
+      if (akBoard) return akBoard(i, a, Yg, w);
       const sd = ((i / 210) | 0) % 2 ? -1 : 1,
         X = a.sx + sd * 2.5 * w,
         bw = w * 0.95,
@@ -11241,8 +11273,7 @@
   };
   setInterval(() => {
     try {
-      const ok = bladder > 60 && play && !fy && !G.dataset.s && (foot || speed < MS * 0.12);
-      if (wcb.hidden !== !ok) wcb.hidden = !ok;
+      
     } catch (e) {}
   }, 300);
   function renderWc() {
@@ -12257,7 +12288,7 @@
   }
   /* öğretici + yeni oyun */
   const ZTS = [
-    ["Motoru çalıştır: sağ alttaki <b>GAZ</b> pedalına bas", () => engOn || crankT > 0],
+    ["Kontağı çevir: sağdaki <b>anahtara</b> motor çalışana kadar basılı tut", () => engOn || crankT > 0],
     ["Gaza basılı tut ve <b>ilerle</b>. D = ileri, R = geri vites (gazın üstünde)", () => speed > MS * 0.18],
     ["<b>Direksiyonu</b> sola/sağa çevir (alttaki oklar)", () => Math.abs(st) > 0.25],
     ["<b>FREN</b> pedalıyla yavaşla", () => keys.dn],
@@ -12423,7 +12454,9 @@
       ["⛽ Ödemeden kaçtın! Polis peşinde (yakalanırsan 2 kat)", "⛽ You fled without paying! Police are after you (double if caught)"],
       ["😏 Kimse fark etmedi, ödemeden kaçtın", "😏 Nobody noticed, you left without paying"],
       ["⛽ Yakıt borcu 2 kat: −", "⛽ Fuel debt doubled: −"],
-      ["Motoru çalıştır: sağ alttaki ", "Start the engine: press the "],
+      ["Kontağı çevir: sağdaki ", "Turn the ignition: press and hold the "],
+      ["anahtara", "key"],
+      [" motor çalışana kadar basılı tut", " on the right until the engine starts"],
       [" pedalına bas", " pedal at the bottom right"],
       ["Gaza basılı tut ve ", "Hold the gas and "],
       ["ilerle", "move"],
@@ -16974,7 +17007,7 @@
         edge("rb", B(5), () => click("sgr"));
         edge("sel", B(8), () => click("cm"));
         edge("start", B(9), () => click("mb"));
-        edge("l3", B(10), () => click("ig"));
+        window.__key && window.__key(!!B(10));
         edge("r3", B(11), () => click("hz"));
         edge("du", B(12), () => click("lt"));
         edge("dd", B(13), () => click("lm"));
@@ -17017,19 +17050,24 @@
             hh = hr,
             sp = Math.min(1.3, speed / MS),
             day = 1 - Math.min(1, nf * 1.6),
-            sunX = W * 0.72,
-            sunY = H * 0.14 + nf * H * 0.3;
+            sunX = W * 0.62,
+            sunY = H * 0.17 + nf * H * 0.12;
           /* altın saat / gün batımı renk tonu */
           const gold = Math.max(0, 1 - Math.abs(hh - 7) / 1.6, 1 - Math.abs(hh - 18) / 1.9);
           if (gold > 0 && rn < 0.5) {
-            const g = cx.createLinearGradient(0, 0, 0, H * 0.55);
+            const g = cx.createLinearGradient(0, 0, 0, H * 0.95);
             g.addColorStop(0, "rgba(255,120,60," + gold * 0.1 + ")");
-            g.addColorStop(1, "rgba(255,190,90," + gold * 0.22 + ")");
+            g.addColorStop(0.5, "rgba(255,190,90," + gold * 0.2 + ")");
+            g.addColorStop(1, "rgba(255,190,90,0)");
             cx.fillStyle = g;
-            cx.fillRect(0, 0, W, H * 0.55);
+            cx.fillRect(0, 0, W, H * 0.95);
             lt(() => {
-              cx.fillStyle = ssd(sunX, H * 0.5, W * 0.55, "rgba(255,150,60," + gold * 0.35 + ")", "rgba(255,150,60,0)");
-              cx.fillRect(0, H * 0.2, W, H * 0.4);
+              cx.fillStyle = ssd(sunX, 0, W * 0.55, "rgba(255,150,60," + gold * 0.3 + ")", "rgba(255,150,60,0)");
+              cx.save();
+              cx.translate(0, H * 0.5);
+              cx.scale(1, (H * 0.42) / (W * 0.55));
+              cx.fillRect(sunX - W * 0.55, -W * 0.55, W * 1.1, W * 1.1);
+              cx.restore();
             });
           }
           /* güneş parıltısı + ışık huzmeleri + flare */
@@ -18662,7 +18700,7 @@
         r0();
         try {
           if (low) {
-            const k = Math.max(1.5, H / 170);
+            const k = Math.max(1, H / 480);
             cv.width = Math.max(1, Math.round(W / k));
             cv.height = Math.max(1, Math.round(H / k));
             cx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
@@ -19698,6 +19736,7 @@
         [["Modifiye", "Custom"], /^$/],
         [["Motor", "Engine"], /yükseltme|upgrade|Performans|Performance/i],
         [["Ses", "Sound"], /^$/],
+        [["Telefon", "Phone"], /^$/],
         [["Sürücü ve kabin", "Driver and cabin"], /Kişisel|Custom|Personal|Gösterge|Gauge|Dash/i],
         [["Banka", "Bank"], /şirket|company|Banka|Bank/i],
       ],
@@ -19750,7 +19789,7 @@
           const body = document.createElement("section");
           body.className = "scrl";
           let c = sub[T1];
-          if (T1 === "g" && c < 3 && akGarage) {
+          if (T1 === "g" && c < 4 && akGarage) {
             akGarage(body, c, PLE);
           } else if (T1 === "m" && c === 0 && akAlbum) akAlbum(body);
           else
@@ -19762,7 +19801,7 @@
             '<button class="ak-bk" data-a="back">' +
             Lz("Geri", "Back") +
             "</button>" +
-            defsG.map((d, i) => T1 === "g" && i === 4 && !(akV6 && akV6.loan > 0) ? "" : '<button data-sub="' + i + '" class="' + (i === c ? "on" : "") + '">' + Lz(d[0][0], d[0][1]) + "</button>").join("") +
+            defsG.map((d, i) => T1 === "g" && i === 5 && !(akV6 && akV6.loan > 0) ? "" : '<button data-sub="' + i + '" class="' + (i === c ? "on" : "") + '">' + Lz(d[0][0], d[0][1]) + "</button>").join("") +
             '<em>' +
             nf0(money) +
             " ₺</em>";
@@ -19952,7 +19991,7 @@
           au.decodeAudioData(
             u.buffer,
             (b) => {
-              B[k] = /^(engine|engine2|siren|rain|wind|birds|city|waves|stream)$/.test(k) ? seam(b) : b;
+              B[k] = /^(engine|engine2|siren|crank|rain|wind|birds|city|waves|stream)$/.test(k) ? seam(b) : b;
             },
             () => {},
           );
@@ -20214,6 +20253,7 @@
           day = NF < 0.4,
           sc = lv ? near(60) : null,
           k = sc && DSC[sc.c][0];
+        loop("crank", window.__crank ? 0.75 : 0, window.__crank || 1);
         loop("rain", lv ? rn * (cab ? 0.5 : 0.32) : 0);
         loop("wind", lv ? sp * sp * (cab ? 0.3 : 0.42) + (sn > 0.3 ? 0.12 : 0) : 0, 0.85 + sp * 0.4);
         loop("birds", lv && day && rn < 0.2 && !window.__akCity && [1, 3].includes(b) ? 0.22 * (1 - sp) : 0);
@@ -20629,7 +20669,7 @@
     const AKI2 = {};
     for (const [k, d] of [["high", "M13,4.8C9,4.8 9,19.2 13,19.2C17,19.2 22,16.5 22,12C22,7.5 17,4.8 13,4.8M13.1,17.2C12.7,16.8 12,15 12,12C12,9 12.7,7.2 13.1,6.8C16,6.9 20,8.7 20,12C20,15.3 16,17.1 13.1,17.2M2,5H9.5C9.3,5.4 9,5.8 8.9,6.4C8.8,6.6 8.8,6.8 8.7,7H2V5M8,11H2V9H8.2C8.1,9.6 8.1,10.3 8,11M8.7,17C8.9,17.8 9.2,18.4 9.6,19H2.1V17H8.7M8.2,15H2V13H8C8.1,13.7 8.1,14.4 8.2,15Z"], ["hand", "M12,3C7,3 3,7 3,12C3,17 7,21 12,21C17,21 21,17 21,12C21,7 17,3 12,3M12,19C8.1,19 5,15.9 5,12C5,8.1 8.1,5 12,5C15.9,5 19,8.1 19,12C19,15.9 15.9,19 12,19M20.5,20.5C22.7,18.3 24,15.3 24,12C24,8.7 22.7,5.7 20.5,3.5L19.4,4.6C21.3,6.5 22.5,9.1 22.5,12C22.5,14.9 21.3,17.5 19.4,19.4L20.5,20.5M4.6,19.4C2.7,17.5 1.5,14.9 1.5,12C1.5,9.1 2.7,6.5 4.6,4.6L3.5,3.5C1.3,5.7 0,8.7 0,12C0,15.3 1.3,18.3 3.5,20.5L4.6,19.4M9.5,7V17H11.5V13H13.5A2,2 0 0,0 15.5,11V9A2,2 0 0,0 13.5,7H9.5M11.5,9H13.5V11H11.5V9Z"], ["eng", "M7,4V6H10V8H7L5,10V13H3V10H1V18H3V15H5V18H8L10,20H18V16H20V19H23V9H20V12H18V8H12V6H15V4H7Z"], ["crz", "M22,15C22,17.6 20.8,19.9 18.9,21.3L18.4,20.8L16.3,18.7L17.7,17.3L18.9,18.5C19.4,17.8 19.8,16.9 19.9,16H18V14H19.9C19.7,13.1 19.4,12.3 18.9,11.5L17.7,12.7L16.3,11.3L17.5,10.1C16.8,9.6 15.9,9.2 15,9.1V11H13V9.1C12.1,9.3 11.3,9.6 10.5,10.1L13.5,13.1C13.7,13.1 13.8,13 14,13A2,2 0 0,1 16,15A2,2 0 0,1 14,17A2,2 0 0,1 12,15C12,14.8 12,14.7 12.1,14.5L9.1,11.5C8.6,12.2 8.2,13.1 8.1,14H10V16H8.1C8.3,16.9 8.6,17.7 9.1,18.5L10.3,17.3L11.7,18.7L9.1,21.3C7.2,19.9 6,17.6 6,15A8,8 0 0,1 14,7A8,8 0 0,1 22,15M6.7,5.3L3.4,2L2,3.4L5.3,6.7L4,8H8V4L6.7,5.3Z"], ["fuel", "M18,10A1,1 0 0,1 17,9A1,1 0 0,1 18,8A1,1 0 0,1 19,9A1,1 0 0,1 18,10M12,10H6V5H12M19.77,7.23L19.78,7.22L16.06,3.5L15,4.56L17.11,6.67C16.17,7 15.5,7.93 15.5,9A2.5,2.5 0 0,0 18,11.5C18.36,11.5 18.69,11.42 19,11.29V18.5A1,1 0 0,1 18,19.5A1,1 0 0,1 17,18.5V14C17,12.89 16.1,12 15,12H14V5C14,3.89 13.1,3 12,3H6C4.89,3 4,3.89 4,5V21H14V13.5H15.5V18.5A2.5,2.5 0 0,0 18,21A2.5,2.5 0 0,0 20.5,18.5V9C20.5,8.31 20.22,7.68 19.77,7.23Z"]]) AKI2[k] = new Path2D(d);
     /* ---------- 3D kabin ---------- */
-    const cabT = () => (vt === "emektar" || vt === "sport" || vt === "cabrio" ? vt : VT[vt].cls === 1 ? "bus" : /van|minibus|ambulance/.test(vt) ? "van" : "def");
+    const cabT = () => (MINE(vt) || vt === "sport" || vt === "cabrio" ? vt : VT[vt].cls === 1 ? "bus" : /van|minibus|ambulance/.test(vt) ? "van" : "def");
     {
       const c0 = cockpit;
       cockpit = function (bob) {
@@ -20672,10 +20712,10 @@
         if (!lost.includes("mirror")) mirDraw(W * 0.105, H * 0.41, W * 0.085, H * 0.17, -1);
         mirDraw(W * 0.81, H * 0.41, W * 0.085, H * 0.17, 1);
         /* gösterge ekranı: sürücü tarafında */
-        const X = W * (ct === "emektar" ? (rhd ? 0.63 : 0.37) : 0.5),
+        const X = W * (MINE(ct) ? (rhd ? 0.63 : 0.37) : 0.5),
           Y = H * 0.855,
           u = H * 0.01;
-        if (ct === "emektar") retroDials(X, Y, u, k);
+        if (MINE(ct)) retroDials(X, Y, u, k);
         else {
         const arc = (x, p, c) => {
           cx.lineWidth = u * 1.5;
@@ -20957,7 +20997,7 @@
       if (!own.emektar) own.emektar = { u: [0, 0, 0], c: STOCK };
       let back = 0;
       for (const k in own)
-        if (k !== "emektar") {
+        if (!MINE(k)) {
           back += Math.round((PRICE[k] || 0) * 0.6);
           delete own[k];
         }
@@ -20966,7 +21006,7 @@
         if (own.emektar.c === "#2f7f86") own.emektar.c = STOCK;
         if (vt === "emektar") vcol = own.emektar.c;
       }
-      if (vt !== "emektar") {
+      if (!own[vt] || !MINE(vt)) {
         vt = "emektar";
         vcol = own.emektar.c;
         curOwn = true;
@@ -20983,7 +21023,7 @@
     };
     setInterval(() => {
       try {
-        if (vt !== "emektar" || !own.emektar || Object.keys(own).length > 1 || !X2.v78) one();
+        if (!MINE(vt) || !own[vt] || !own.emektar || Object.keys(own).some((k) => !MINE(k)) || !X2.v78) one();
       } catch (e) {}
     }, 500);
     one();
@@ -21008,7 +21048,7 @@
         if (!foot) {
           curOwn = true;
           fuel = p.fuel == null ? fuel : Math.min(p.fuel, TANK);
-          toast(Lz("Emektar'a bindin", "Back in Emektar"));
+          toast(Lz("Arabaya bindin", "Back in the car"));
         }
       };
     }
@@ -21036,14 +21076,15 @@
       flat = false;
       speed = 0;
       engOn = false;
-      if (own.emektar) {
-        own.emektar.dm = dmg;
-        own.emektar.lost = [];
+      if (own[vt]) {
+        own[vt].dm = dmg;
+        own[vt].lost = [];
       }
       toast(Lz("Emektar bozuldu. Yol yardım onardı, −", "Emektar broke down. Roadside repair, −") + nf0(c) + " ₺");
       save();
     };
 
+    const TP = 12000;
     /* ---------- parçalar ---------- */
     const COL = [STOCK, "#f1efe6", "#c9242b", "#e8b21a", "#2f7f86", "#1f4e9c", "#6fa8c9", "#2f6b3c", "#d9642a", "#6d2136", "#8a8f94", "#1b1d20"];
     const P = [
@@ -21074,9 +21115,9 @@
     akNeon = () => (MD.n ? P[3][2][MD.n][2] : "");
     const HP0 = [60, 75, 92, 110, 135, 165],
       up = [
-        [["Motor gücü", "Engine power"], () => own.emektar.u, 0, (l) => HP0[l] + Lz(" beygir", " hp")],
-        [["Yakıt deposu", "Fuel tank"], () => own.emektar.u, 1, () => vtank("emektar") + " L"],
-        [["Ekonomik yakıt", "Fuel economy"], () => own.emektar.u, 2, (l) => "−%" + l * 7],
+        [["Motor gücü", "Engine power"], () => own[vt].u, 0, (l) => HP0[l] + Lz(" beygir", " hp")],
+        [["Yakıt deposu", "Fuel tank"], () => own[vt].u, 1, () => vtank(vt) + " L"],
+        [["Ekonomik yakıt", "Fuel economy"], () => own[vt].u, 2, (l) => "−%" + l * 7],
         [["Frenler", "Brakes"], tn, "br", (l) => l + "/5"],
         [["Lastikler", "Tyres"], tn, "tr", (l) => l + "/5"],
         [["Süspansiyon", "Suspension"], tn, "su", (l) => l + "/5"],
@@ -21084,7 +21125,7 @@
     function tn() {
       const V = X2.v6 && X2.v6.tn ? X2.v6 : typeof akV6 !== "undefined" && akV6 ? akV6 : (X2.v6 = X2.v6 || {});
       V.tn = V.tn || {};
-      return (V.tn.emektar = V.tn.emektar || { br: 0, tr: 0, su: 0 });
+      return (V.tn[vt] = V.tn[vt] || { br: 0, tr: 0, su: 0 });
     }
     const cost = (l) => 400 * (l + 1);
 
@@ -21104,7 +21145,7 @@
       a.frame(3, false);
       let o = null,
         y = yaw;
-      o = a.vehicle("emektar", own.emektar.c, frt, y, akMod(), true);
+      o = a.vehicle(vt, own[vt].c, frt, y, akMod(), true);
       if (!o) return true;
       const g = x.createLinearGradient(0, 0, 0, H1);
       g.addColorStop(0, MD.n ? "#1c2126" : "#59636a");
@@ -21206,7 +21247,8 @@
       cvP = vw.firstChild;
       drag(cvP);
       let h = "";
-      if (c === 0) h = '<div class="ak-md"><b>' + Lz("Renk", "Colour") + "</b><p>" + COL.map((q) => '<button class="cl' + (own.emektar.c === q ? " on" : "") + '" data-c="' + q + '" aria-label="' + q + '" style="--c:' + q + '"></button>').join("") + "</p></div>" + rows(P);
+      if (c === 3) return akShop(body);
+      if (c === 0) h = '<div class="ak-md"><b>' + Lz("Araba", "Car") + '</b><p><button data-v="emektar" class="' + (vt === "emektar" ? "on" : "") + '">Emektar</button><button data-v="tosba" class="' + (vt === "tosba" ? "on" : "") + '">' + Lz("Tosbağa", "Tosbağa") + (own.tosba ? "" : "<small>" + nf0(TP) + " ₺</small>") + '</button></p></div><div class="ak-md"><b>' + Lz("Renk", "Colour") + "</b><p>" + COL.map((q) => '<button class="cl' + (own[vt].c === q ? " on" : "") + '" data-c="' + q + '" aria-label="' + q + '" style="--c:' + q + '"></button>').join("") + "</p></div>" + rows(vt === "tosba" ? P.filter((q) => "rnhf".includes(q[0])) : P);
       else if (c === 1)
         h =
           (akFltName() && !X2.dead ? '<div class="ak-up"><b>' + akFltName() + "</b><em>" + Lz("arızalı", "faulty") + '</em><button data-fx="1"' + (money < 150 ? " disabled" : "") + ">" + "150 ₺</button></div>" : "") +
@@ -21231,11 +21273,28 @@
         if (!b || b.disabled) return;
         e.stopPropagation();
         const d = b.dataset;
+        if (d.v) {
+          if (vt === d.v) return;
+          if (!own[d.v]) {
+            if (money < TP) return toast(Lz("Yeterli paran yok", "Not enough money"));
+            money -= TP;
+            own[d.v] = { u: [0, 0, 0], c: "#6fa8c9" };
+            if (window.__sfx) window.__sfx.sfx("cash", 0.6);
+          }
+          own[vt].dm = dmg;
+          own[vt].lost = lost.slice();
+          const f = fuel / TANK;
+          selectVeh(d.v);
+          fuel = f * TANK;
+          akLast = null;
+          done();
+          return gpRender();
+        }
         if (d.c) {
-          if (own.emektar.c !== d.c) {
+          if (own[vt].c !== d.c) {
             if (money < 100) return toast(Lz("Yeterli paran yok", "Not enough money"));
             money -= 100;
-            own.emektar.c = vcol = d.c;
+            own[vt].c = vcol = d.c;
             done();
           }
         } else if (d.fx) {
@@ -21773,7 +21832,7 @@
         const cx1 = X0 + M1 * 3.3 + leave;
         shd(cx1 - M1 * 0.8, M1 * 1.9);
         const ms = JSON.stringify(md),
-          em = (a && a.vehicle("emektar", vcol, true, 5, ms, true)) || last.em;
+          em = (a && a.vehicle(vt, vcol, true, 5, ms, true)) || last.em;
         if (em) {
           last.em = em;
           a.put(x, em, cx1, Y - M1 * 0.05 - (leave ? 0 : Math.abs(Math.sin(t * 7)) * (working() ? 1.2 : 0)), M1 * 1.72);
@@ -21783,7 +21842,7 @@
           return (t > P.wk && t < P.l1) || (t > P.w2 && t < P.l2);
         }
         /* oyuncu: önce bekler, bakışlarda utanır, sonra başı önde arabaya biner */
-        const me = { sk: ZCH.skin || "#e0ac7e", c: ZCH.shirt || "#2f6fb0", h: ZCH.hair || "#2e211a", y: 0.7 },
+        const me = akMe({ y: 0.7 }),
           look = (t > P.l1 && t < P.w2) || (t > P.l2 && t < P.w3),
           pxA = X0 + M1 * 0.55;
         let mx = pxA,
@@ -21907,7 +21966,7 @@
         sx2();
         off();
         save();
-        toast(Lz("Emektar çalışıyor, sessizce yola devam", "Emektar runs again, drive off quietly"));
+        toast(Lz("Araba çalışıyor, sessizce yola devam", "The car runs again, drive off quietly"));
       };
       requestAnimationFrame(f);
     };
@@ -22311,33 +22370,36 @@
     const next = () => {
       const p = Math.floor(pos / SL),
         L = [];
-      if (JN.cur) L.push(["fork", (JN.cur.z - pos) / UPK, Lz("Kavşak", "Junction")]);
-      for (const q of akSpots()) if (q.i > p) L.push(["spot", (q.i - p) / 40, X2.disc && X2.disc[q.c] ? q.c : DSC[q.c][2]]);
-      for (let q = p + 4; q < p + 140; q++) {
+      if (JN.cur) L.push(["fork", (JN.cur.z - pos) / SL / 100, Lz("Kavşak", "Junction")]);
+      for (const q of akSpots()) if (q.i > p) L.push(["spot", (q.i - p) / 100, X2.disc && X2.disc[q.c] ? q.c : DSC[q.c][2]]);
+      for (let q = p + 4; q < p + 400; q++) {
         const z = zone(q);
         if (z && z.m === 14) {
-          L.push(["work", (q - p) / 40, z.r ? Lz("Sağ şerit kapalı", "Right lane closed") : Lz("Sol şerit kapalı", "Left lane closed")]);
+          L.push(["work", (q - p) / 100, z.r ? Lz("Sağ şerit kapalı", "Right lane closed") : Lz("Sol şerit kapalı", "Left lane closed")]);
           break;
         }
       }
       for (let q = p + 3; q < p + 160; q += 3) {
         const c = curve(q);
         if (Math.abs(c) > 1.3) {
-          L.push([c > 0 ? "r" : "l", (q - p) / 40, Math.abs(c) > 2.2 ? (c > 0 ? Lz("Sert sağ viraj", "Sharp right") : Lz("Sert sol viraj", "Sharp left")) : c > 0 ? Lz("Sağ viraj", "Right bend") : Lz("Sol viraj", "Left bend")]);
+          L.push([c > 0 ? "r" : "l", (q - p) / 100, Math.abs(c) > 2.2 ? (c > 0 ? Lz("Sert sağ viraj", "Sharp right") : Lz("Sert sol viraj", "Sharp left")) : c > 0 ? Lz("Sağ viraj", "Right bend") : Lz("Sol viraj", "Left bend")]);
           break;
         }
       }
       for (let q = p + 2; q < p + 160; q++)
         if (mod(q - 700, 1500) === 0) {
-          L.push(["train", (q - p) / 40, Lz("Hemzemin geçit", "Level crossing")]);
+          L.push(["train", (q - p) / 100, Lz("Hemzemin geçit", "Level crossing")]);
           break;
         }
       const st1 = ZS + 30 + Math.ceil((p - ZS - 30) / STN) * STN;
-      if (fuel < TANK * 0.45) L.push(["fuel", (st1 - p) / 40, Lz("Akaryakıt", "Fuel")]);
-      if (lost.length) for (let q = p + 4; q < p + 460; q++) if (akWreck(q)) { L.push(["part", (q - p) / 40, Lz("Hurda araba", "Wrecked car")]); break; }
+      if (fuel < TANK * 0.45) L.push(["fuel", (st1 - p) / 100, Lz("Akaryakıt", "Fuel")]);
+      if (lost.length) for (let q = p + 4; q < p + 460; q++) if (akWreck(q)) { L.push(["part", (q - p) / 100, Lz("Hurda araba", "Wrecked car")]); break; }
       L.push(["end", Math.max(0, (route.start + route.len - pos) / UPK), route.to]);
-      return L.filter((q) => q[1] >= 0).sort((a, b) => a[1] - b[1]);
+      const lv = akPh(),
+        ok = lv >= 4 ? null : lv === 3 ? "l r fork end spot work train" : "l r fork end";
+      return L.filter((q) => q[1] >= 0 && (!ok || ok.split(" ").includes(q[0])) && (q[0] === "end" || q[1] < 4)).sort((a, b) => (a[0] === "end" ? 1 : b[0] === "end" ? -1 : a[1] - b[1]));
     };
+    window.__navn = () => next();
     const icon = (k, x, y, s) => {
       cx.save();
       cx.translate(x, y);
@@ -22399,6 +22461,7 @@
       cx.fillText(t, x, y, mw);
     };
     navDraw3 = function () {
+      if (akPh() < 2) return akPhone();
       const { nw, nh, sh, x, y } = phoneGeo(),
         b = Math.max(3, nw * 0.045),
         nt = NF > 0.4;
@@ -22475,7 +22538,7 @@
       line(0.115, "#2f7bff");
       const L = next();
       for (const q of L.slice().reverse()) {
-        const sg = q[1] * 40;
+        const sg = q[1] * (q[0] === "end" ? 40 : 100);
         if (sg > N1 - 4 || q[0] === "l" || q[0] === "r") continue;
         const P = pt(Math.max(0, Math.round(sg / 2))),
           c = { spot: "#8a4f22", work: "#f08c00", train: "#d02525", fuel: "#0b6b3a", part: "#c98a10", end: "#d02525", fork: "#5b3fa0" }[q[0]],
@@ -22511,7 +22574,7 @@
       }
       /* hız sınırı */
       {
-        const lim1 = zone(Math.floor(p0)) ? 50 : window.__akCity ? 70 : 0,
+        const lim1 = akPh() < 3 ? 0 : zone(Math.floor(p0)) ? 50 : window.__akCity ? 70 : 0,
           r = nw * 0.125;
         if (lim1) {
           const X1 = x + nw - r * 1.5,
@@ -22558,7 +22621,7 @@
         ];
       } else {
         const km = Math.max(0, (route.start + route.len - pos) / UPK);
-        txt(etaTxt(etaMin()), x + nw * 0.07, by + bh * 0.34, nw * 0.16, nt ? "#5fd694" : "#0b7a3f", "left", nw * 0.48);
+        txt(((m) => (m < 60 ? m + " dk" : Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0") + " sa"))(etaMin()), x + nw * 0.07, by + bh * 0.34, nw * 0.16, nt ? "#5fd694" : "#0b7a3f", "left", nw * 0.46);
         txt(Math.round(km) + " km", x + nw * 0.93, by + bh * 0.34, nw * 0.14, nt ? "#e8ecef" : "#23282c", "right", nw * 0.4);
         txt(route.to, x + nw * 0.07, by + bh * 0.74, nw * 0.11, nt ? "#9aa5ad" : "#5a6369", "left", nw * 0.86, 500);
       }
@@ -22813,8 +22876,8 @@
         const wph = 0.01 + Math.round(((t * 8) % 6.283) * 1.27) / 1.27,
           face = mv ? Math.sign(dx) * 1.35 : 2.6,
           sel = mt && now - mt < 900;
-        if (q0 && !q0.buy && !q0.it) man("ps", Math.max(0.02, mx - 0.075), { sk: "#d9a77c", c: "#a8434f", p: "#3a3f55", h: "#4a3426", y: mv ? Math.sign(dx) * 1.35 : 2.4, w: mv ? wph : 0, l: 0.1, r: got ? 1.9 : 0.1, re: 0.5 });
-        man("me", mx, Object.assign({ sk: ZCH.skin || "#e0ac7e", c: ZCH.shirt || "#2f6fb0", h: ZCH.hair || "#2e211a", y: face, l: 0.1, r: 0.1 }, mv ? { w: wph, l: 0.25, r: -0.25 } : sel ? { y: 0.6, r: 1.5, re: 0.8, l: 1.3, le: 0.9 } : {}));
+        if (q0 && !q0.buy && !q0.it) man("ps", Math.max(0.02, mx - 0.075), { f: 1, hs: "l", sk: "#d9a77c", c: "#a8434f", p: "#3a3f55", h: "#4a3426", y: mv ? Math.sign(dx) * 1.35 : 2.4, w: mv ? wph : 0, l: 0.1, r: got ? 1.9 : 0.1, re: 0.5 });
+        man("me", mx, Object.assign(akMe({ y: face, l: 0.1, r: 0.1 }), mv ? { w: wph, l: 0.25, r: -0.25 } : sel ? { y: 0.6, r: 1.5, re: 0.8, l: 1.3, le: 0.9 } : {}));
         /* açıklama şeridi */
         if (msg) {
           const fs = Math.max(16, Math.min(22, H1 * 0.05));
@@ -22850,6 +22913,1286 @@
         requestAnimationFrame(f);
       };
       requestAnimationFrame(f);
+    };
+  }
+
+  /* ===== v84: kontak anahtarı; basılı tutunca marş, bazen zor çalışır ===== */
+  {
+    const Lz = (a, b) => (LANG === "en" ? b : a),
+      S = (k, v, r) => window.__sfx && window.__sfx.sfx(k, v, r),
+      b = document.createElement("button");
+    b.className = "ak-key";
+    b.setAttribute("aria-label", Lz("Kontak", "Ignition"));
+    b.innerHTML = "<canvas width=200 height=200></canvas><span></span>";
+    document.getElementById("ak").appendChild(b);
+    const c = b.firstChild,
+      x = c.getContext("2d"),
+      lb = b.lastChild;
+    let hold = false,
+      ang = 0,
+      pos1 = 0 /* 0 kapalı, 1 kontak, 2 marş */,
+      need = 0,
+      prog = 0,
+      held = 0,
+      flood = 0,
+      hard = false,
+      stall = 0,
+      first = true,
+      offT = -99,
+      hint = -9,
+      sput = 0,
+      down = 0;
+    const want = () => {
+      /* soğuk, yağışlı, hasarlı ya da uzun süre kapalı kalmış motor daha çok nazlanır */
+      const cold = first || tt - offT > 45,
+        p = 0.22 + (cold ? 0.18 : 0) + (sn > 0.2 || NF > 0.6 ? 0.12 : 0) + (rn > 0.4 ? 0.08 : 0) + dmg / 250;
+      hard = Math.random() < Math.min(0.8, p);
+      need = hard ? 2.4 + Math.random() * 3.2 : 0.55 + Math.random() * 0.7;
+      prog = 0;
+    };
+    const kill = () => {
+      engOn = false;
+      crankT = 0;
+      offT = tt;
+      pos1 = 0;
+      need = 0;
+      stall = 0;
+      S("shutter", 0.4);
+    };
+    const fail = (t) => {
+      hint = tt;
+      toast(t);
+    };
+    const press = () => {
+      if (!play || foot || fy || G.dataset.s || hold) return;
+      down = tt;
+      hold = true;
+      held = 0;
+      if (engOn) return;
+      S("keys", 0.45);
+      if (X2.dead) return fail(Lz("Motor çalışmıyor. Yol yardım çağır", "The engine is dead. Call roadside help"));
+      if (!need) want();
+    };
+    const release = () => {
+      if (!hold) return;
+      hold = false;
+      if (engOn) {
+        /* çalışan motoru kapatmak: dururken dokun, giderken basılı tut */
+        if (pos1 !== 3 && (speed < MS * 0.05 || tt - down > 0.6)) kill();
+        else if (pos1 !== 3) toast(Lz("Kapatmak için basılı tut", "Hold to switch off"));
+        if (pos1 === 3) pos1 = 1;
+        return;
+      }
+      pos1 = 1;
+      if (held > 0.35 && !X2.dead && prog < need && tt - hint > 2.5) fail(hard ? Lz("Çalışmadı, bir daha dene", "Didn't catch, try again") : Lz("Marşı biraz daha tut", "Hold it a little longer"));
+      prog *= 0.75;
+    };
+    b.onpointerdown = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      try {
+        b.setPointerCapture(e.pointerId);
+      } catch (q) {}
+      press();
+    };
+    b.onpointerup = b.onpointercancel = b.onlostpointercapture = release;
+    b.oncontextmenu = (e) => e.preventDefault();
+    addEventListener("keydown", (e) => {
+      if (e.code === "KeyK" && !e.repeat && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) press();
+    });
+    addEventListener("keyup", (e) => {
+      if (e.code === "KeyK") release();
+    });
+    addEventListener("blur", release);
+    /* oyun kolu: sol çubuğa basılı tut */
+    let gk = 0;
+    window.__key = (v) => {
+      if (v && !gk) press();
+      else if (!v && gk) release();
+      gk = v;
+    };
+    /* gaz artık motoru çalıştırmaz, anahtarı hatırlatır */
+    startEngine = function () {
+      if (engOn || foot || !play || hold) return;
+      if (tt - hint > 5) fail(X2.dead ? Lz("Motor çalışmıyor. Yol yardım çağır", "The engine is dead. Call roadside help") : Lz("Önce kontağı çevir: anahtara basılı tut", "Turn the key first: press and hold it"));
+    };
+    {
+      const b0 = board;
+      board = function () {
+        const f = foot;
+        b0.apply(this, arguments);
+        if (f && !foot) {
+          engOn = false;
+          offT = tt;
+          pos1 = 0;
+          need = 0;
+        }
+      };
+      const u0 = update;
+      update = function (dt) {
+        auto = false;
+        u0(dt);
+        if (!(dt > 0)) return;
+        if (flood > 0) flood -= dt;
+        const crank = hold && !engOn && play && !foot && !fy && !G.dataset.s && !X2.dead;
+        window.__crank = crank && flood <= 0 ? 0.85 + 0.12 * Math.sin(tt * 3) : 0;
+        if (crank) {
+          pos1 = 2;
+          held += dt;
+          if (flood > 0) {
+            if (tt - hint > 2.5) fail(Lz("Motor boğuldu, birkaç saniye bekle", "Engine flooded, wait a moment"));
+          } else {
+            prog += dt;
+            shake = Math.max(shake, 0.1);
+            /* zor çalışan motor arada tutar gibi yapar */
+            if (hard && prog > 1 && prog < need - 0.4 && tt - sput > 1.1 && Math.random() < dt * 1.3) {
+              sput = tt;
+              S("boom", 0.3, 1.3);
+              shake = 0.5;
+              akEmit("smoke", W / 2 + W * 0.03, H * 0.9, W * 0.1, 0.9);
+            }
+            if (held > 3.4) {
+              flood = 2.6;
+              held = 0;
+              prog = Math.max(0, prog - 1.2);
+              fail(Lz("Marşa fazla bastın, motor boğuldu. Bırak, biraz bekle", "Too long on the starter, engine flooded. Let go and wait"));
+            } else if (fuel <= 0) {
+              if (prog > 1.5 && tt - hint > 3) fail(Lz("Depo boş, çalışmaz", "The tank is empty"));
+              prog = Math.min(prog, need * 0.9);
+            } else if (prog >= need) {
+              engOn = true;
+              first = false;
+              rpm = 0.95;
+              pos1 = 3;
+              S("start", 0.75);
+              stall = hard && Math.random() < 0.3 ? 1.6 + Math.random() * 2 : 0;
+              need = 0;
+              if (hard) toast(Lz("Nazlandı ama çalıştı", "It took some coaxing, but it runs"));
+              akEmit("smoke", W / 2 + W * 0.03, H * 0.9, W * 0.12, 1);
+            }
+          }
+        }
+        /* yeni çalışmış nazlı motor gaz verilmezse stop edebilir */
+        if (stall > 0 && engOn) {
+          stall -= dt;
+          if (keys.up && rpm > 0.5) stall = 0;
+          else if (stall <= 0) {
+            kill();
+            pos1 = 1;
+            S("boom", 0.4, 1.1);
+            fail(Lz("Motor stop etti. Çalışınca biraz gaz ver", "It stalled. Give it some gas after it starts"));
+          }
+        }
+        if (!engOn && pos1 === 3) pos1 = 1;
+        if (engOn && pos1 < 1) pos1 = 1;
+        const go = pos1 === 2 ? 1.5 : pos1 >= 1 ? 0.75 : 0;
+        ang += (go - ang) * Math.min(1, dt * 14);
+      };
+    }
+    const draw = () => {
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      x.clearRect(0, 0, 200, 200);
+      x.translate(100, 100);
+      let g = x.createLinearGradient(-70, -80, 70, 80);
+      g.addColorStop(0, "#f7f9fa");
+      g.addColorStop(0.45, "#8b9298");
+      g.addColorStop(0.6, "#dfe4e7");
+      g.addColorStop(1, "#5a6066");
+      x.fillStyle = g;
+      x.beginPath();
+      x.arc(0, 0, 96, 0, 6.3);
+      x.fill();
+      x.fillStyle = "#1a1613";
+      x.beginPath();
+      x.arc(0, 0, 86, 0, 6.3);
+      x.fill();
+      /* konum işaretleri: 0, I, marş */
+      x.font = "700 25px AK,Arial,sans-serif";
+      x.textAlign = "center";
+      x.textBaseline = "middle";
+      [["0", 0, 0], ["I", 0.75, 1], ["II", 1.5, 2]].forEach(([t, a, k]) => {
+        const on = k === (pos1 === 3 ? 1 : pos1),
+          q = a - Math.PI / 2 - 0.55;
+        x.fillStyle = on ? (k === 2 ? "#ff8a1f" : k ? "#4fd18b" : "#ff5a52") : "#b9ab8b";
+        x.fillText(t, Math.cos(q) * 69, Math.sin(q) * 69);
+      });
+      x.rotate(ang - 0.55);
+      g = x.createRadialGradient(-14, -18, 4, 0, 0, 52);
+      g.addColorStop(0, "#f2f4f5");
+      g.addColorStop(1, "#777e84");
+      x.fillStyle = g;
+      x.beginPath();
+      x.arc(0, 0, 50, 0, 6.3);
+      x.fill();
+      x.strokeStyle = "rgba(0,0,0,.35)";
+      x.lineWidth = 2;
+      x.stroke();
+      /* anahtar: önden görünen baş */
+      x.fillStyle = "rgba(0,0,0,.35)";
+      x.beginPath();
+      x.roundRect(-15, -58, 38, 112, 14);
+      x.fill();
+      g = x.createLinearGradient(-19, 0, 19, 0);
+      g.addColorStop(0, "#3a3129");
+      g.addColorStop(0.45, "#7b6a55");
+      g.addColorStop(1, "#231c16");
+      x.fillStyle = g;
+      x.beginPath();
+      x.roundRect(-19, -62, 38, 112, 15);
+      x.fill();
+      x.fillStyle = "#d9b25a";
+      x.beginPath();
+      x.arc(0, -38, 9, 0, 6.3);
+      x.fill();
+      x.fillStyle = "#1a1613";
+      x.beginPath();
+      x.arc(0, -38, 5.5, 0, 6.3);
+      x.fill();
+      x.fillStyle = "#e9dfc4";
+      x.font = "italic 700 30px Georgia,serif";
+      x.fillText("E", 0, 12);
+    };
+    let sig0 = "";
+    setInterval(() => {
+      try {
+        const show = play && !foot && !fy && !G.dataset.s;
+        b.hidden = !show;
+        if (!show) {
+          if (hold) release();
+          window.__crank = 0;
+          return;
+        }
+        const s = ang.toFixed(2) + pos1;
+        if (s !== sig0) {
+          sig0 = s;
+          draw();
+        }
+        b.classList.toggle("call", !engOn && !hold && !X2.dead);
+        stx(lb, engOn ? "" : hold ? Lz("Marş", "Start") : Lz("Basılı tut", "Hold"));
+      } catch (e) {}
+    }, 33);
+  }
+
+  /* ===== v85: telefona ekleme kısayolu ===== */
+  {
+    const Lz = (a, b) => (LANG === "en" ? b : a),
+      mm = (q) => matchMedia("(display-mode:" + q + ")").matches,
+      inst = navigator.standalone || mm("standalone") || mm("fullscreen") && !document.fullscreenElement,
+      ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    let ev = null;
+    if (window.AK_PWA && !inst) {
+      const b = document.createElement("button");
+      b.className = "ak-in";
+      b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 3v11M7.5 9.5 12 14l4.5-4.5M5 17v3h14v-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span>';
+      G.appendChild(b);
+      addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        ev = e;
+      });
+      addEventListener("appinstalled", () => b.remove());
+      setInterval(() => {
+        b.hidden = G.dataset.s !== "main";
+        stx(b.lastChild, Lz("Telefona ekle", "Add to phone"));
+      }, 250);
+      const SI = '<svg viewBox="0 0 24 24"><path d="M12 14V3M8 6.5 12 3l4 3.5M7 10H5.5v10.5h13V10H17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+        PI = '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8.2v7.6M8.2 12h7.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+        MI = '<svg viewBox="0 0 24 24"><g fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></g></svg>';
+      b.onclick = (e) => {
+        e.stopPropagation();
+        if (ev) {
+          ev.prompt();
+          ev = null;
+          return;
+        }
+        const st = ios
+            ? [[SI, Lz("Safari'de <b>Paylaş</b> düğmesine bas", "In Safari tap <b>Share</b>")], [PI, Lz("<b>Ana Ekrana Ekle</b> seçeneğini bul", "Choose <b>Add to Home Screen</b>")], ["✓", Lz("Sağ üstte <b>Ekle</b> de, bitti", "Tap <b>Add</b>, done")]]
+            : [[MI, Lz("Tarayıcının <b>menüsünü</b> aç", "Open the browser <b>menu</b>")], [PI, Lz("<b>Ana ekrana ekle</b> ya da <b>Uygulamayı yükle</b> seç", "Choose <b>Add to Home screen</b> or <b>Install app</b>")], ["✓", Lz("Onayla, bitti", "Confirm, done")]],
+          d = document.createElement("div");
+        d.className = "ak-ins";
+        d.innerHTML =
+          '<div><figure><img src="icon-192.png" alt=""><figcaption>Asphalt King</figcaption></figure><section><h2>' + Lz("Oyunu telefona ekle", "Add the game to your phone") + "</h2><ol>" + st.map((s) => "<li><i>" + s[0] + "</i><span>" + s[1] + "</span></li>").join("") + "</ol><footer>" +
+          '<button data-c>' + Lz("Linki kopyala", "Copy link") + "</button><button data-x>" + Lz("Tamam", "OK") + "</button></footer></section></div>";
+        G.appendChild(d);
+        d.onclick = (q) => {
+          q.stopPropagation();
+          const t = q.target.closest("button");
+          if (q.target === d || (t && t.dataset.x !== undefined)) return d.remove();
+          if (t && t.dataset.c !== undefined && navigator.clipboard)
+            navigator.clipboard.writeText(location.href.split(/[?#]/)[0]).then(() => (t.textContent = Lz("Kopyalandı", "Copied")), () => {});
+        };
+      };
+    }
+  }
+
+  /* ===== v86: kendi arabanla sahneler, 3D yürüyen oyuncu ve telefonlar ===== */
+  {
+    const Lz = (a, b) => (LANG === "en" ? b : a),
+      nf0 = (n) => Math.round(n).toLocaleString("tr-TR"),
+      S = (k, v, r) => window.__sfx && window.__sfx.sfx(k, v, r),
+      me = akMe,
+      q8 = (t, v) => 0.01 + Math.round(((t * v) % 6.283) * 1.27) / 1.27,
+      L = {};
+    const man = (k, o, X, Y, m) => {
+      const a = A3(),
+        p = (a && a.prop("man", 0, 0, o)) || L[k];
+      if (!p) return;
+      L[k] = p;
+      cx.__k = cv.width / W;
+      a.put(cx, p, X, Y, m);
+    };
+    /* dışarıda yürüyen oyuncu artık gerçek figür */
+    {
+      const w0 = walker;
+      walker = function () {
+        if (!A3()) return w0();
+        const u = Math.max(W * 0.05, H * 0.075),
+          mv = keys.up || keys.dn || Math.abs(st) > 0.2;
+        cx.fillStyle = "rgba(0,0,0,.3)";
+        cx.beginPath();
+        cx.ellipse(0, 0, u * 0.42, u * 0.09, 0, 0, 6.3);
+        cx.fill();
+        man("w", me({ y: keys.dn && !keys.up ? 0 : Math.abs(st) > 0.2 ? Math.PI - Math.sign(st) * 1.1 : Math.PI, w: mv ? q8(tt, 8) : 0, l: mv ? 0.3 : 0.08, r: mv ? -0.3 : 0.08 }), 0, 0, u * 1.15);
+      };
+    }
+    /* yol kenarı fonu */
+    const bg = () => {
+      const nt = NF > 0.5,
+        a = A3();
+      let g = cx.createLinearGradient(0, 0, 0, H * 0.6);
+      g.addColorStop(0, nt ? "#0c1224" : "#5f9bd2");
+      g.addColorStop(1, nt ? "#27304a" : "#dcebf3");
+      cx.fillStyle = g;
+      cx.fillRect(0, 0, W, H);
+      cx.fillStyle = nt ? "#1a2331" : "#8fae86";
+      cx.beginPath();
+      cx.moveTo(0, H);
+      for (let i = 0; i <= 24; i++) cx.lineTo((i / 24) * W, H * 0.5 - Math.sin(i * 0.55) * H * 0.05 - Math.sin(i * 0.23 + 1) * H * 0.06);
+      cx.lineTo(W, H);
+      cx.fill();
+      cx.fillStyle = nt ? "#1c2a20" : "#6f9a4f";
+      cx.fillRect(0, H * 0.58, W, H);
+      cx.__k = cv.width / W;
+      for (let i = 0; i < 6; i++) {
+        const b = i % 3 === 2,
+          p = (a && a.prop(b ? "bush" : "tree", i % 4, 0)) || L["t" + i];
+        if (p) a.put(cx, (L["t" + i] = p), W * (0.04 + i * 0.19), H * (0.63 + (i % 2) * 0.015), H * (b ? 0.24 : 0.16));
+      }
+      cx.fillStyle = nt ? "#3a3a3c" : "#9a9184";
+      cx.fillRect(0, H * 0.68, W, H);
+      cx.fillStyle = nt ? "#1b1c20" : "#4a4d51";
+      cx.fillRect(0, H * 0.74, W, H);
+      cx.fillStyle = "rgba(255,255,255,.75)";
+      cx.fillRect(0, H * 0.75, W, 3);
+    };
+    const cap = (t, p) => {
+      const fs = Math.max(17, H * 0.052);
+      cx.font = "700 " + fs + "px AK,system-ui,sans-serif";
+      cx.textAlign = "center";
+      cx.textBaseline = "middle";
+      const w = Math.max(200, cx.measureText(t).width + 44),
+        x = W / 2 - w / 2,
+        y = H * 0.05;
+      cx.fillStyle = "#f3e4c3";
+      cx.beginPath();
+      cx.roundRect(x, y, w, fs * 2.3, 10);
+      cx.fill();
+      cx.fillStyle = "#3a2416";
+      cx.fillText(t, W / 2, y + fs * 0.85);
+      cx.fillStyle = "rgba(58,36,22,.2)";
+      cx.fillRect(x + 16, y + fs * 1.65, w - 32, 6);
+      cx.fillStyle = "#d9531e";
+      cx.fillRect(x + 16, y + fs * 1.65, (w - 32) * Math.min(1, p), 6);
+    };
+    const car = (open, X, Y, m, lift) => {
+      const a = A3();
+      if (!a) return;
+      const o1 = JSON.parse(akMod());
+      if (open) o1.o = 1;
+      const o = a.vehicle(vt, vcol, true, 4, JSON.stringify(o1), true) || L.car;
+      cx.fillStyle = "rgba(0,0,0,.32)";
+      cx.beginPath();
+      cx.ellipse(X - m * 0.5, Y - m * 0.06, m * 1.9, m * 0.16, 0, 0, 6.3);
+      cx.fill();
+      if (!o) return;
+      L.car = o;
+      cx.__k = cv.width / W;
+      a.put(cx, o, X, Y - (lift || 0), m * 1.72);
+      akFlags(cx, o, X, Y - (lift || 0), m * 1.72, 0.3, tt);
+    };
+    let hit0 = 0;
+    const scene = () => {
+      const t = fy.t,
+        p = t / fy.dur,
+        F = fy.F,
+        a = A3(),
+        m = Math.min(H * 0.28, W / 8),
+        Y = H * 0.88,
+        X = W * 0.5;
+      if (a) a.frame(4, NF > 0.5);
+      bg();
+      if (F.rep) {
+        const ty = F.rep === "t",
+          wk = p < 0.9;
+        if (!ty) car(true, X, Y, m, wk ? Math.abs(Math.sin(t * 8)) : 0);
+        else car(false, X, Y, m, Math.min(1, t * 1.4) * m * 0.1 * (p > 0.85 ? (1 - p) / 0.15 : 1));
+        const q = Math.floor(t * 5) % 4,
+          mx = ty ? X + m * 0.35 : X + m * 1.35;
+        man("r", me(ty ? { y: -2.2, b: 0.85, cr: 1, r: 0.9 + [0, 0.2, 0.35, 0.2][q], l: 0.9 } : { y: -1.15, b: 0.6, r: 1.1 + [0, 0.18, 0.32, 0.18][q], l: 1.2, re: 0.5, le: 0.5 }), mx, Y + m * 0.1, m);
+        if (Math.floor(t * 2.4) !== hit0) {
+          hit0 = Math.floor(t * 2.4);
+          if (wk) S("impact", 0.25, 1.8 + Math.random() * 0.8);
+        }
+        if (wk && Math.sin(t * 11) > 0.5) {
+          cx.fillStyle = "#ffd36a";
+          for (let i = 0; i < 7; i++) cx.fillRect(X + m * (ty ? 0 : 0.75) + (Math.random() - 0.5) * m * 0.6, Y - m * (ty ? 0.3 : 1.05) - Math.random() * m * 0.4, 2.5, 2.5);
+        }
+        cap(Lz("Tamir ediliyor, ", "Repairing, ") + Math.max(1, Math.ceil(fy.dur - t)) + Lz(" sn", " s"), p);
+      } else if (F.clean) {
+        car(false, X, Y, m, 0);
+        const w1 = Math.sin(t * 1.3) * 0.5 + 0.5,
+          mx = X - m * (2.1 - w1 * 2.9);
+        man("c", me({ y: 2.6, r: 1.7 + Math.round(Math.sin(t * 9) * 2) * 0.14, re: 0.4, l: 0.2, b: 0.12, bl: 1, hp: 0.25, w: Math.abs(Math.cos(t * 1.3)) > 0.35 ? q8(t, 6) : 0 }), mx, Y + m * 0.1, m);
+        for (let k = 0; k < 16; k++) {
+          const q = (t * 0.6 + k * 0.13) % 1,
+            r = m * (0.05 + 0.06 * hs(k + 4)) * (1 - q * 0.4);
+          cx.fillStyle = "rgba(255,255,255," + (0.85 - q * 0.8) + ")";
+          cx.beginPath();
+          cx.arc(mx + m * 0.25 + (hs(k) - 0.5) * m * 0.9, Y - m * (0.5 + hs(k + 9) * 0.7) - q * m * 0.4, r, 0, 6.3);
+          cx.fill();
+        }
+        cap(Lz("Araba yıkanıyor, ", "Washing the car, ") + Math.max(1, Math.ceil(fy.dur - t)) + Lz(" sn", " s"), p);
+      } else if (F.st) {
+        /* benzinlik: koşarak tuvalete, kapı kapanır, rahatlamış çıkış */
+        const T1 = 2.6,
+          T2a = 3.3,
+          T3 = 7.6,
+          dX = X + m * 2.1,
+          s0 = X - m * 0.9,
+          nt = NF > 0.5,
+          P2 = (k, o, x, y, s) => {
+            const q = (a && a.prop(k, 0, 0, o)) || L["P" + k];
+            if (q) a.put(cx, (L["P" + k] = q), x, y, s);
+          };
+        /* saçak ve direkler */
+        cx.fillStyle = nt ? "#55504a" : "#d9d2c2";
+        cx.fillRect(0, H * 0.735, W, H * 0.03);
+        cx.fillStyle = "#8d9296";
+        cx.fillRect(X - m * 3.0, H * 0.2, m * 0.13, Y - m * 0.3 - H * 0.2);
+        cx.fillRect(X - m * 0.05, H * 0.2, m * 0.13, Y - m * 0.3 - H * 0.2);
+        cx.fillStyle = "#f3e4c3";
+        cx.fillRect(-9, H * 0.135, X + m * 0.45, H * 0.09);
+        cx.fillStyle = "#d9531e";
+        cx.fillRect(-9, H * 0.185, X + m * 0.45, H * 0.016);
+        cx.fillStyle = "#2f7f7a";
+        cx.fillRect(-9, H * 0.201, X + m * 0.45, H * 0.024);
+        P2("pump", {}, X - m * 0.35, Y - m * 0.32, m);
+        const slam = t > T1 ? Math.max(0, 1 - (t - T1) / 0.35) : 1,
+          od = t < T1 - 0.55 ? 0 : t < T1 ? Math.min(1, (t - T1 + 0.55) / 0.3) : t < T3 ? slam : Math.min(1, (t - T3) / 0.4),
+          sk = t > T1 + 0.3 && t < T1 + 0.6 ? Math.sin(t * 70) * m * 0.015 : 0,
+          inn = t > T1 && t < T3 + 0.3;
+        P2("wcs", { o: Math.round(od * 8), d: inn ? 1 : 0 }, dX + sk, Y - m * 0.22, m * 0.94);
+        car(false, X - m * 1.75, Y + m * 0.02, m * 0.95, 0);
+        const ev1 = (k, at, f) => {
+          if (t >= at && !(F["e" + k] || 0)) {
+            F["e" + k] = 1;
+            f();
+          }
+        };
+        if (t < T1) {
+          /* koşu: hızlı bacaklar, eller önde, zıplayan gövde */
+          const q = t / T1,
+            e = q * q * 0.35 + q * 0.65,
+            mx = s0 + (dX - s0) * e,
+            up = Math.abs(Math.sin(t * 9)) * m * 0.07;
+          cx.fillStyle = "rgba(0,0,0,.3)";
+          cx.beginPath();
+          cx.ellipse(mx, Y - m * 0.02, m * 0.34, m * 0.06, 0, 0, 6.3);
+          cx.fill();
+          const bs = Math.sin(t * 18);
+          man("g", me({ y: 1.25, rn: 1, w: q8(t, 18), l: 0.55 + Math.round(bs * 3) * 0.06, r: 0.55 - Math.round(bs * 3) * 0.06, le: 0.75, re: 0.75, b: 0.3, bl: 1, hp: -0.3 }), mx, Y - m * 0.04 - up, m);
+          for (let i = 0; i < 5; i++) {
+            const z = (t * 2.2 + i * 0.2) % 1;
+            cx.fillStyle = "rgba(120,190,235," + (0.95 - z) + ")";
+            cx.beginPath();
+            cx.ellipse(mx - m * (0.12 + z * 0.55), Y - m * (1.72 + Math.sin(z * 3) * 0.22 - i * 0.02) - up, m * 0.026, m * 0.04, 0.8, 0, 6.3);
+            cx.fill();
+            cx.fillStyle = "rgba(200,185,160," + 0.5 * (1 - z) + ")";
+            cx.beginPath();
+            cx.arc(mx - m * (0.25 + z * 0.7), Y - m * (0.05 + z * 0.12), m * (0.04 + z * 0.08), 0, 6.3);
+            cx.fill();
+          }
+          if (Math.floor(t * 5.6) !== hit0) {
+            hit0 = Math.floor(t * 5.6);
+            S("gravel", 0.4, 1.35);
+          }
+        } else if (t > T3 + 0.35) {
+          const q = (t - T3 - 0.35) / (fy.dur - T3 - 0.35);
+          man("g", me({ y: q < 0.25 ? 0 : -1.05, w: q < 0.25 ? 0 : q8(t, 6), l: q < 0.25 ? 2.5 : 0.25, r: q < 0.25 ? 2.5 : -0.25, le: q < 0.25 ? 0.5 : 0.3, re: q < 0.25 ? 0.5 : 0.3, hp: q < 0.25 ? -0.25 : 0 }), dX - m * Math.max(0, q - 0.25) * 2.6, Y - m * 0.03, m);
+        }
+        ev1(1, T1 - 0.5, () => S("door", 0.5, 1.2));
+        ev1(2, T1 + 0.3, () => S("door", 0.95, 0.9));
+        ev1(3, T2a + 0.3, () => S("tea", 0.35, 0.9));
+        ev1(4, T3 - 1.9, () => S("flush", 0.7, 1));
+        ev1(5, T3, () => S("door", 0.5, 1.1));
+        const sy = t < T1 ? Lz("Yetiş, yetiş!", "Hurry, hurry!") : t > T2a && t < T3 - 1.9 ? Lz("Ohh be...", "Phew...") : t > T3 + 0.35 && t < T3 + 1.6 ? Lz("Dünya varmış!", "What a relief!") : "";
+        if (sy) {
+          const fs = m * 0.2,
+            bx = t < T1 ? s0 + (dX - s0) * ((t / T1) ** 2 * 0.35 + (t / T1) * 0.65) : dX,
+            by = Y - m * (t > T2a && t < T3 ? 1.55 : 2.2);
+          cx.font = "700 " + fs + "px AK,system-ui,sans-serif";
+          cx.textAlign = "center";
+          cx.textBaseline = "middle";
+          const w = cx.measureText(sy).width + fs * 1.2;
+          cx.fillStyle = "#fffaf0";
+          cx.strokeStyle = "#3a2416";
+          cx.lineWidth = 2.5;
+          cx.beginPath();
+          cx.roundRect(bx - w / 2, by - fs * 0.85, w, fs * 1.7, fs * 0.6);
+          cx.fill();
+          cx.stroke();
+          cx.fillStyle = "#3a2416";
+          cx.fillText(sy, bx, by + 1);
+        }
+        cap(Lz("Tuvalet molası, ", "Toilet break, ") + Math.max(1, Math.ceil(fy.dur - t)) + Lz(" sn", " s"), p);
+      } else {
+        /* yol kenarında çalının yanında, sansürlü */
+        car(false, X - m * 1.35, Y, m, 0);
+        const f = ZCH.g === "f",
+          bx = X + m * 2.1,
+          go = 1.5,
+          out = fy.dur - 1.5,
+          bush = (k, dx, dy, s) => {
+            const q = (a && a.prop("bush", k, 0)) || L["bw" + k];
+            if (q) a.put(cx, (L["bw" + k] = q), bx + m * dx, Y - m * dy, m * s);
+          };
+        bush(1, 0.75, 0.12, 1.7);
+        bush(0, -0.55, 0.16, 1.3);
+        if (t < go) man("g", me({ y: 1.4, w: q8(t, 11), l: 0.45, r: -0.45, b: 0.14 }), X + m * (0.2 + (t / go) * 1.9), Y - m * 0.02, m);
+        else if (t > out) man("g", me({ y: -1.4, w: q8(t, 7), l: 0.25, r: -0.25 }), bx - m * ((t - out) / 1.5) * 1.9, Y - m * 0.02, m);
+        else {
+          const lk = [0, 0.7, 0.7, 0, -0.7, 0][Math.floor(t * 1.1) % 6],
+            by = Math.sin(t * 2.2) * 0.02;
+          if (f) man("g", me({ y: 0.35, sq: 1, l: 1.1, r: 1.1, le: 0.35, re: 0.35, hy: lk, bl: 1, hp: -0.25 }), bx, Y - m * 0.02, m);
+          else man("g", me({ y: 2.55, l: 0.62, r: 0.62, le: 0.95, re: 0.95, b: -0.05, hy: lk, hp: lk ? 0 : 0.3 }), bx, Y - m * 0.02, m);
+          /* mozaik sansür */
+          const cw = m * (f ? 0.92 : 0.66),
+            ch = m * (f ? 0.62 : 0.5),
+            x0 = bx - cw / 2,
+            y0 = Y - m * (f ? 0.66 : 1.2) + by * m,
+            n = 9,
+            r = Math.round((ch / cw) * n),
+            C2 = [ZCH.skin, ZCH.shirt, "#2c3a52", "#6f9a4f", "#8a7a66", "#c9b48e"];
+          for (let i = 0; i < n; i++)
+            for (let k = 0; k < r; k++) {
+              cx.fillStyle = C2[Math.floor(hs(i * 13 + k * 37 + Math.floor(t * 7) * 3) * C2.length)];
+              cx.fillRect(x0 + (i * cw) / n, y0 + (k * ch) / r, cw / n + 1, ch / r + 1);
+            }
+          cx.fillStyle = "#17120f";
+          cx.fillRect(x0, y0 + ch * 0.36, cw, ch * 0.3);
+          cx.font = "700 " + ch * 0.23 + "px AK,system-ui,sans-serif";
+          cx.textAlign = "center";
+          cx.textBaseline = "middle";
+          cx.fillStyle = "#fff";
+          cx.fillText(Lz("SANSÜR", "CENSORED"), bx, y0 + ch * 0.52);
+          if (Math.floor(t * 0.62) !== hit0) {
+            hit0 = Math.floor(t * 0.62);
+            S("tea", 0.45, 0.95);
+          }
+        }
+        bush(2, f ? 0.95 : 0.6, -0.08, f ? 0.8 : 0.9);
+        cap(Lz("Tuvalet molası, ", "Toilet break, ") + Math.max(1, Math.ceil(fy.dur - t)) + Lz(" sn", " s"), p);
+      }
+    };
+    {
+      const r0 = renderFerry;
+      renderFerry = function () {
+        if (fy && fy.F && (fy.F.rep || fy.F.clean || fy.F.wc) && A3()) return scene();
+        r0();
+      };
+    }
+    /* istasyonda her zaman WC var: ihtiyaç %25 olunca düğme çıkar */
+    const atSt = () => mod(Math.floor(pos / SL), STN) >= ZS && px > 1.1,
+      wcRun = () => {
+        const s = atSt();
+        if (fy || !play || speed > MS * 0.12) return;
+        if (s && money >= 10) money -= 10;
+        speed = 0;
+        fy = { t: 0, dur: 10, F: { wc: true, st: s } };
+      };
+    wcb.onclick = $("#tg-wc").onclick = wcRun;
+    setInterval(() => {
+      try {
+        const s = atSt(),
+          ok = play && !fy && !G.dataset.s && !foot && bladder > (s ? 25 : 60) && speed < MS * 0.12;
+        if (wcb.hidden === ok) wcb.hidden = !ok;
+        stx(wcb, s ? Lz("Tuvalete koş (10 ₺)", "Run to the toilet (10 ₺)") : Lz("Yol kenarında mola", "Roadside break"));
+      } catch (e) {}
+    }, 120);
+    setInterval(() => {
+      try {
+        G.classList.toggle("fyy", !!(fy && play));
+      } catch (e) {}
+    }, 100);
+
+    /* ---------- telefonlar: en ucuz tuşludan başlanır ---------- */
+    const PH = [
+      { n: "Tıngır 110", p: 0, t: ["Tuşlu. Sadece kalan yol", "Keypad. Distance only"], c: "#3b4650", k: 1 },
+      { n: "Bozkır Renkli", p: 1200, t: ["Tuşlu, renkli ekran. Viraj oku ve mesafe", "Keypad, colour screen. Turn arrows and distance"], c: "#8c2f23", k: 1 },
+      { n: "Selvi S1", p: 4500, t: ["Dokunmatik. Harita ve viraj uyarısı", "Touchscreen. Map and bend warnings"], c: "#e9e4d6" },
+      { n: "Yakamoz 5", p: 9500, t: ["Harita, yol çalışması, geçit, hız sınırı, gezi noktası", "Map, road works, crossings, speed limit, sights"], c: "#2c5a78" },
+      { n: "Zirve Pro", p: 18000, t: ["Hepsi, ayrıca akaryakıt ve hurda araba", "Everything, plus fuel and wrecked cars"], c: "#1b1d20" },
+    ];
+    if (X2.ph == null) X2.ph = 0;
+    if (!X2.phB) X2.phB = { 0: 1 };
+    akPh = () => X2.ph | 0;
+    const kmT = (k) => (k < 1 ? Math.max(10, Math.round(k * 100) * 10) + " m" : k.toFixed(k < 10 ? 1 : 0).replace(".", LANG === "en" ? "." : ",") + " km");
+    const T2 = (x, t, X, Y, s, c, al, mw, f) => {
+      x.font = "700 " + s + "px " + (f || "AK,system-ui,sans-serif");
+      x.textAlign = al || "left";
+      x.textBaseline = "middle";
+      x.fillStyle = c;
+      x.fillText(t, X, Y, mw);
+    };
+    /* tuşlu telefon gövdesi; ekran içeriği fonksiyonla gelir */
+    const keypad = (x, X, Y, w, h, c, lcd, scr) => {
+      const r = w * 0.2,
+        g = x.createLinearGradient(X, 0, X + w, 0),
+        n = parseInt(c.slice(1), 16),
+        sh = (f) => "rgb(" + [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.min(255, Math.round(v * f))).join() + ")";
+      g.addColorStop(0, sh(0.6));
+      g.addColorStop(0.2, sh(1.35));
+      g.addColorStop(0.8, sh(1));
+      g.addColorStop(1, sh(0.5));
+      x.fillStyle = "#101214";
+      x.beginPath();
+      x.roundRect(X + w * 0.68, Y - h * 0.1, w * 0.13, h * 0.16, w * 0.05);
+      x.fill();
+      x.fillStyle = g;
+      x.beginPath();
+      x.roundRect(X, Y, w, h, [r, r, r * 1.5, r * 1.5]);
+      x.fill();
+      x.fillStyle = "rgba(0,0,0,.45)";
+      for (let i = 0; i < 5; i++) x.fillRect(X + w * (0.38 + i * 0.05), Y + h * 0.035, w * 0.025, h * 0.02);
+      const sx = X + w * 0.1,
+        sy = Y + h * 0.085,
+        sw = w * 0.8,
+        shh = h * 0.4;
+      x.fillStyle = "#15181a";
+      x.beginPath();
+      x.roundRect(sx - w * 0.035, sy - h * 0.018, sw + w * 0.07, shh + h * 0.036, w * 0.06);
+      x.fill();
+      x.fillStyle = lcd;
+      x.fillRect(sx, sy, sw, shh);
+      x.save();
+      x.beginPath();
+      x.rect(sx, sy, sw, shh);
+      x.clip();
+      scr(sx, sy, sw, shh);
+      x.restore();
+      /* yön tuşu ve 12 tuş */
+      x.fillStyle = "#cfd4d6";
+      x.beginPath();
+      x.ellipse(X + w / 2, Y + h * 0.565, w * 0.17, h * 0.035, 0, 0, 6.3);
+      x.fill();
+      x.fillStyle = "#2f8f4e";
+      x.fillRect(X + w * 0.1, Y + h * 0.55, w * 0.16, h * 0.028);
+      x.fillStyle = "#c22f27";
+      x.fillRect(X + w * 0.74, Y + h * 0.55, w * 0.16, h * 0.028);
+      const K1 = "123456789*0#";
+      for (let i = 0; i < 12; i++) {
+        const kx = X + w * (0.1 + (i % 3) * 0.28),
+          ky = Y + h * (0.63 + Math.floor(i / 3) * 0.083);
+        x.fillStyle = "#e9e5da";
+        x.beginPath();
+        x.roundRect(kx, ky, w * 0.24, h * 0.06, h * 0.022);
+        x.fill();
+        T2(x, K1[i], kx + w * 0.12, ky + h * 0.032, h * 0.045, "#23282b", "center");
+      }
+    };
+    const arrow = (x, k, X, Y, s, c) => {
+      x.save();
+      x.translate(X, Y);
+      if (k === "l") x.scale(-1, 1);
+      x.strokeStyle = x.fillStyle = c;
+      x.lineWidth = s * 0.2;
+      x.beginPath();
+      if (k === "l" || k === "r") {
+        x.moveTo(-s * 0.3, s * 0.5);
+        x.lineTo(-s * 0.3, -s * 0.1);
+        x.lineTo(s * 0.15, -s * 0.1);
+        x.stroke();
+        x.beginPath();
+        x.moveTo(s * 0.12, -s * 0.45);
+        x.lineTo(s * 0.55, -s * 0.1);
+        x.lineTo(s * 0.12, s * 0.25);
+      } else {
+        x.moveTo(0, s * 0.5);
+        x.lineTo(0, -s * 0.1);
+        x.stroke();
+        x.beginPath();
+        x.moveTo(-s * 0.36, -s * 0.05);
+        x.lineTo(0, -s * 0.55);
+        x.lineTo(s * 0.36, -s * 0.05);
+      }
+      x.fill();
+      x.restore();
+    };
+    const MF = 'AK,"Roboto Condensed",system-ui,sans-serif';
+    const lcd0 = (x, lv, dem) => (X, Y, w, h) => {
+      const J = !dem && JN.cur && (JN.cur.z - pos) / SL < 900 ? JN.cur : null,
+        to = dem ? "Aydın" : route.to,
+        km = dem ? 297 : Math.max(0, Math.round((route.start + route.len - pos) / UPK)),
+        i1 = lv ? "#ffffff" : "#1c2a14";
+      if (!dem && akFlt("nav") && Math.sin(tt * 2.1) < 0.93) return T2(x, Lz("Sinyal yok", "No signal"), X + w / 2, Y + h / 2, h * 0.18, i1, "center", w * 0.94, lv ? 0 : MF);
+      if (!lv) {
+        for (let i = 0; i < 4; i++) x.fillRect.call(((x.fillStyle = i1), x), X + w * 0.04 + i * w * 0.045, Y + h * (0.15 - i * 0.03), w * 0.03, h * (0.03 + i * 0.03));
+        x.fillStyle = i1;
+        x.fillRect(X + w * 0.8, Y + h * 0.06, w * 0.15, h * 0.1);
+      }
+      if (J) {
+        [["1", J.L], ["2", route.to], ["3", J.R]].forEach((q, i) => q[1] && T2(x, q[0] + " " + q[1], X + w * 0.05, Y + h * (0.32 + i * 0.25), h * 0.17, i1, "left", w * 0.9, lv ? 0 : MF));
+        return;
+      }
+      if (!lv) {
+        T2(x, to.toLocaleUpperCase("tr-TR"), X + w / 2, Y + h * 0.4, h * 0.2, i1, "center", w * 0.92, MF);
+        T2(x, km + " km", X + w / 2, Y + h * 0.7, h * 0.27, i1, "center", w * 0.92, MF);
+        return;
+      }
+      const n = dem ? ["r", 0.6] : window.__navn()[0];
+      const g = x.createLinearGradient(0, Y, 0, Y + h);
+      g.addColorStop(0, "#1c4f8a");
+      g.addColorStop(1, "#0c2747");
+      x.fillStyle = g;
+      x.fillRect(X, Y, w, h);
+      arrow(x, n[0], X + w * 0.24, Y + h * 0.36, h * 0.42, "#ffd23c");
+      T2(x, kmT(n[1]), X + w * 0.45, Y + h * 0.36, h * 0.24, "#fff", "left", w * 0.52);
+      T2(x, to, X + w * 0.05, Y + h * 0.8, h * 0.17, "#bfe0ff", "left", w * 0.52);
+      T2(x, km + " km", X + w * 0.95, Y + h * 0.8, h * 0.17, "#fff", "right", w * 0.38);
+    };
+    akPhone = () => {
+      const { nw, nh, sh, x, y } = phoneGeo(),
+        lv = akPh(),
+        w = nw * 0.86,
+        X = x + nw * 0.07;
+      NAVR = { x, y, nw, nh, sh, z: null, s: null };
+      cx.fillStyle = "#1b1d20";
+      cx.fillRect(x + nw * 0.44, y + nh * 0.9, nw * 0.12, H * 0.13);
+      cx.save();
+      keypad(cx, X, y, w, nh, PH[lv].c, lv ? "#0c2747" : NF > 0.4 ? "#a9e36a" : "#8fa776", lcd0(cx, lv, 0));
+      cx.restore();
+      if (JN.cur && (JN.cur.z - pos) / SL < 900) {
+        const J = JN.cur,
+          sy = y + nh * 0.085,
+          h = nh * 0.4;
+        NAVR.z = [[X, sy + h * 0.18, w, h * 0.26, J.L ? "L" : ""], [X, sy + h * 0.44, w, h * 0.26, "S"], [X, sy + h * 0.7, w, h * 0.28, J.R ? "R" : ""], [X, y + nh * 0.55, w, nh * 0.1, "O"]];
+      }
+    };
+    /* mağaza */
+    const pic = (c, i) => {
+      const x = c.getContext("2d"),
+        w = c.width,
+        h = c.height,
+        P = PH[i];
+      x.clearRect(0, 0, w, h);
+      const ph = h * 0.86,
+        pw = ph * (P.k ? 0.5 : 0.52),
+        X = w / 2 - pw / 2,
+        Y = h * 0.11;
+      if (P.k) return keypad(x, X, Y, pw, ph, P.c, i ? "#0c2747" : "#8fa776", lcd0(x, i, 1));
+      const g = x.createLinearGradient(X, 0, X + pw, 0);
+      g.addColorStop(0, "#fff");
+      g.addColorStop(0.1, P.c);
+      g.addColorStop(0.9, P.c);
+      g.addColorStop(1, "#555");
+      x.fillStyle = g;
+      x.beginPath();
+      x.roundRect(X, Y, pw, ph, pw * 0.13);
+      x.fill();
+      const b = pw * (i === 4 ? 0.035 : i === 3 ? 0.05 : 0.07),
+        t = i === 2 ? ph * 0.09 : b,
+        sx = X + b,
+        sy = Y + t,
+        sw = pw - 2 * b,
+        s2 = ph - 2 * t;
+      x.save();
+      x.beginPath();
+      x.roundRect(sx, sy, sw, s2, i === 2 ? 3 : pw * 0.1);
+      x.clip();
+      x.fillStyle = "#e6ebe3";
+      x.fillRect(sx, sy, sw, s2);
+      x.strokeStyle = "#fff";
+      x.lineWidth = pw * 0.17;
+      const rd = () => {
+        x.beginPath();
+        x.moveTo(sx + sw * 0.5, sy + s2 * 0.84);
+        x.quadraticCurveTo(sx + sw * 0.45, sy + s2 * 0.55, sx + sw * 0.7, sy + s2 * 0.24);
+        x.stroke();
+      };
+      rd();
+      x.strokeStyle = "#2f7bff";
+      x.lineWidth = pw * 0.11;
+      rd();
+      if (i >= 3) for (const [u, v, q] of i === 4 ? [[0.48, 0.62, "#f08c00"], [0.55, 0.45, "#0b6b3a"], [0.63, 0.33, "#c98a10"]] : [[0.5, 0.55, "#f08c00"]]) {
+        x.fillStyle = "#fff";
+        x.beginPath();
+        x.arc(sx + sw * u, sy + s2 * v, pw * 0.085, 0, 6.3);
+        x.fill();
+        x.fillStyle = q;
+        x.beginPath();
+        x.arc(sx + sw * u, sy + s2 * v, pw * 0.065, 0, 6.3);
+        x.fill();
+      }
+      x.fillStyle = "#0b6b3a";
+      x.fillRect(sx, sy, sw, s2 * 0.22);
+      arrow(x, "r", sx + sw * 0.2, sy + s2 * 0.12, sw * 0.2, "#fff");
+      T2(x, "600 m", sx + sw * 0.4, sy + s2 * 0.12, sw * 0.17, "#fff");
+      x.fillStyle = "#fff";
+      x.fillRect(sx, sy + s2 * 0.84, sw, s2 * 0.16);
+      T2(x, "297 km", sx + sw / 2, sy + s2 * 0.92, sw * 0.15, "#23282c", "center");
+      x.restore();
+      if (i === 2) {
+        x.strokeStyle = "#8b867a";
+        x.lineWidth = 2;
+        x.beginPath();
+        x.arc(X + pw / 2, Y + ph * 0.955, pw * 0.055, 0, 6.3);
+        x.stroke();
+      }
+    };
+    akShop = (body) => {
+      body.classList.remove("ak-gar");
+      body.classList.add("ak-phs");
+      PH.forEach((P, i) => {
+        const d = document.createElement("div"),
+          have = X2.phB[i];
+        d.className = "ak-ph" + (akPh() === i ? " on" : "");
+        d.innerHTML = '<canvas width=200 height=300></canvas><b>' + P.n + "</b><small>" + Lz(P.t[0], P.t[1]) + "</small><button" + (akPh() === i || (!have && money < P.p) ? " disabled" : "") + ">" + (akPh() === i ? Lz("Kullanımda", "In use") : have ? Lz("Kullan", "Use") : nf0(P.p) + " ₺") + "</button>";
+        pic(d.firstChild, i);
+        d.querySelector("button").onclick = (e) => {
+          e.stopPropagation();
+          if (!X2.phB[i]) {
+            if (money < P.p) return;
+            money -= P.p;
+            X2.phB[i] = 1;
+            S("cash", 0.6);
+          }
+          X2.ph = i;
+          sx2();
+          save();
+          gpRender();
+        };
+        body.appendChild(d);
+      });
+    };
+  }
+
+  /* ===== v87: başta karakter seçimi, 3D önizleme ===== */
+  {
+    const Lz = (a, b) => (LANG === "en" ? b : a),
+      R0 = [
+        { g: "m", hs: "s", skin: "#e8bb92", hair: "#2e211a", shirt: "#2f6f8c", nm: ["Kaptan", "Captain"] },
+        { g: "f", hs: "l", skin: "#eec39c", hair: "#4a2615", shirt: "#c23a2a", nm: ["Gezgin", "Traveller"] },
+        { g: "m", hs: "b", skin: "#c98f63", hair: "#2a201a", shirt: "#e0a021", nm: ["Usta", "Mechanic"] },
+        { g: "f", hs: "s", skin: "#a8734a", hair: "#1d1612", shirt: "#2e7d52", nm: ["Fotoğrafçı", "Photographer"] },
+        { g: "m", hs: "l", skin: "#f0c8a0", hair: "#a86a2c", shirt: "#7a2f63", nm: ["Müzisyen", "Musician"] },
+        { g: "f", hs: "l", skin: "#f3d2b0", hair: "#c79a3c", shirt: "#3a4f9a", nm: ["Öğretmen", "Teacher"] },
+      ],
+      op = (z, y, k) => ({ f: z.g === "f" ? 1 : 0, hs: z.hs, sk: z.skin, c: z.shirt, h: z.hair, y, l: 0.12 + (k || 0), r: 0.12, le: 0.3, re: 0.3 }),
+      draw = (c, z, y, zoom, k) => {
+        const a = A3();
+        if (!a) return false;
+        a.frame(3, false);
+        const p = a.prop("man", 0, 0, op(z, y, k));
+        if (!p) return false;
+        const x = c.getContext("2d"),
+          W1 = c.width,
+          H1 = c.height,
+          g = x.createLinearGradient(0, 0, 0, H1);
+        g.addColorStop(0, "#f0a51f");
+        g.addColorStop(1, "#d9531e");
+        x.fillStyle = g;
+        x.fillRect(0, 0, W1, H1);
+        x.fillStyle = "rgba(255,240,205,.5)";
+        x.beginPath();
+        x.arc(W1 / 2, H1 * (zoom ? 0.5 : 0.36), W1 * 0.43, 0, 6.3);
+        x.fill();
+        if (!zoom) {
+          x.fillStyle = "#3a2416";
+          x.fillRect(0, H1 * 0.9, W1, H1);
+          x.fillStyle = "rgba(0,0,0,.35)";
+          x.beginPath();
+          x.ellipse(W1 / 2, H1 * 0.94, W1 * 0.24, H1 * 0.018, 0, 0, 6.3);
+          x.fill();
+        }
+        x.__k = 1;
+        const m = zoom ? H1 * 1.75 : H1 * 0.485;
+        a.put(x, p, W1 / 2, zoom ? H1 * 0.42 + m * 1.62 : H1 * 0.945, m);
+        return true;
+      };
+    const c0 = chShow;
+    chShow = function () {
+      if (!A3()) return c0();
+      if (document.querySelector(".zch")) return;
+      c0();
+      const d = document.querySelector(".zch");
+      if (!d) return;
+      d.classList.add("z3");
+      d.querySelector("h3").textContent = Lz("Sürücünü seç", "Choose your driver");
+      d.querySelector(".go").textContent = Lz("Başla", "Start");
+      const old = d.querySelector("canvas"),
+        cv1 = document.createElement("canvas"),
+        rw = document.createElement("div");
+      cv1.width = 300;
+      cv1.height = 480;
+      cv1.className = "big";
+      old.style.display = "none";
+      old.parentNode.insertBefore(cv1, old);
+      rw.className = "pr";
+      rw.innerHTML = R0.map((z, i) => '<button data-p="' + i + '"><canvas width=132 height=132></canvas><span>' + Lz(z.nm[0], z.nm[1]) + "</span></button>").join("");
+      d.querySelector("h3").after(rw);
+      const todo = [...rw.querySelectorAll("canvas")].map((c, i) => [c, R0[i]]);
+      const set = (z) => {
+        /* gerçek düğmelere basarak seçer, böylece eski seçim ekranı da eşitlenir */
+        const q = (k, v) => {
+          const b = [...d.querySelectorAll("[data-" + k + "]")].find((e) => e.dataset[k] === v);
+          if (b) b.click();
+        };
+        q("g", z.g);
+        q("h", z.hs);
+        Object.assign(ZCH, { g: z.g, hs: z.hs, skin: z.skin, hair: z.hair, shirt: z.shirt });
+        d.querySelectorAll("[data-s],[data-c],[data-t]").forEach((b) => b.classList.toggle("on", [ZCH.skin, ZCH.hair, ZCH.shirt].includes(b.dataset.s || b.dataset.c || b.dataset.t)));
+      };
+      rw.onclick = (e) => {
+        const b = e.target.closest("[data-p]");
+        if (!b) return;
+        e.stopPropagation();
+        rw.querySelectorAll("button").forEach((q) => q.classList.toggle("on", q === b));
+        set(R0[+b.dataset.p]);
+      };
+      let yw = 0.35,
+        dx = null;
+      cv1.onpointerdown = (e) => {
+        dx = e.clientX;
+        try {
+          cv1.setPointerCapture(e.pointerId);
+        } catch (q) {}
+      };
+      cv1.onpointermove = (e) => {
+        if (dx == null) return;
+        yw += (e.clientX - dx) * 0.02;
+        dx = e.clientX;
+      };
+      cv1.onpointerup = cv1.onpointercancel = () => (dx = null);
+      const f = () => {
+        if (!d.isConnected) return;
+        draw(cv1, ZCH, Math.round(yw / 0.2) * 0.2, 0, 0);
+        if (todo.length && draw(todo[0][0], todo[0][1], 0.25, 1)) todo.shift();
+        setTimeout(f, 60);
+      };
+      f();
+      if (!X2.char) rw.querySelector("button").click();
+    };
+  }
+
+  /* garajdan sürücü değiştirme */
+  setInterval(() => {
+    try {
+      const h = [...document.querySelectorAll("#tg-gp section *")].filter((e) => !e.children.length && /^\s*(Kişiselleştirme|Customize)/.test(e.textContent))[0];
+      if (!h || document.querySelector(".ak-dr") || document.querySelector(".zch")) return;
+      const b = document.createElement("button");
+      b.className = "ak-dr";
+      b.textContent = LANG === "en" ? "Change driver" : "Sürücüyü değiştir";
+      b.onclick = (e) => {
+        e.stopPropagation();
+        chShow();
+      };
+      h.before(b);
+    } catch (e) {}
+  }, 300);
+
+  /* ===== v88: görüntü düzeltmeleri: 3D yayalar, dalgalı bayrak, bulut, pano, tabela ===== */
+  {
+    const Lz = (a, b) => (LANG === "en" ? b : a),
+      cvs1 = (w, h) => {
+        const c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        return [c, c.getContext("2d")];
+      };
+    /* yayalar ve otostopçu */
+    {
+      const p0 = person,
+        SK = ["#e8bb92", "#d9a273", "#f0c8a0", "#c98f63", "#a8734a"],
+        CL = ["#b5382c", "#2f6f8c", "#3d7a4d", "#6b4a7c", "#d39a2a", "#4b5a63", "#e4dccb", "#8a5a3a"],
+        PN = ["#2c3a52", "#3a3f45", "#5a4a38", "#22282e"],
+        HR = ["#2e211a", "#1d1612", "#5a3520", "#8d8d8b", "#a86a2c"],
+        HS = ["s", "s", "s", "b"],
+        L = new Map();
+      person = function (X, Y, w, g, sd, thumb) {
+        const a = A3();
+        if (!a || w < 14) return a ? undefined : p0(X, Y, w, g, sd, thumb);
+        const n = Math.abs(Math.floor(sd)) % 14,
+          h = (k) => hs(n * 17 + k),
+          f = g === "f" ? 1 : 0,
+          st = Math.floor(tt * 5 + n) % 6,
+          wk = !thumb && n % 3 !== 0,
+          o = { f, hs: f ? (h(1) < 0.7 ? "l" : "s") : HS[Math.floor(h(1) * 4)], sk: SK[Math.floor(h(2) * 5)], c: CL[Math.floor(h(3) * 8)], p: PN[Math.floor(h(4) * 4)], h: HR[Math.floor(h(5) * 5)], y: thumb ? -0.5 : wk ? (n % 2 ? 1.2 : -1.2) : [0.3, -0.6, 0.9][n % 3], l: 0.1, r: 0.1 };
+        if (wk) {
+          o.w = 0.01 + st * 1.047;
+          o.l = st < 3 ? 0.3 : -0.3;
+          o.r = -o.l;
+        }
+        if (thumb) {
+          o.r = 0.25;
+          o.ro = 1.15;
+          o.re = 0.2;
+        }
+        const k = n + (thumb ? "t" : wk ? "w" + st : "s") + f,
+          p = a.prop("man", 0, 0, o) || L.get(k);
+        if (!p) return;
+        L.set(k, p);
+        cx.fillStyle = "rgba(0,0,0,.28)";
+        cx.beginPath();
+        cx.ellipse(X, Y, w * 0.045, w * 0.01, 0, 0, 6.3);
+        cx.fill();
+        cx.__k = cv.width / W;
+        a.put(cx, p, X, Y, w * 0.108);
+      };
+    }
+    /* bayrak direği: ölçülü ay yıldız, dalgalı kumaş */
+    {
+      const [fc, x] = cvs1(300, 200);
+      x.fillStyle = "#e30a17";
+      x.fillRect(0, 0, 300, 200);
+      x.fillStyle = "#fff";
+      x.beginPath();
+      x.arc(100, 100, 50, 0, 6.3);
+      x.fill();
+      x.fillStyle = "#e30a17";
+      x.beginPath();
+      x.arc(112.5, 100, 40, 0, 6.3);
+      x.fill();
+      x.fillStyle = "#fff";
+      x.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 ? 9.6 : 25,
+          t = Math.PI + (i * Math.PI) / 5;
+        x.lineTo(170 + Math.cos(t) * r, 100 + Math.sin(t) * r);
+      }
+      x.fill();
+      flag = function (X, Y, w) {
+        const g = cx.createLinearGradient(X - 0.012 * w, 0, X + 0.012 * w, 0);
+        g.addColorStop(0, "#8d9499");
+        g.addColorStop(0.4, "#f4f6f7");
+        g.addColorStop(1, "#7a8186");
+        cx.fillStyle = g;
+        cx.fillRect(X - 0.011 * w, Y - 0.84 * w, 0.022 * w, 0.84 * w);
+        cx.fillStyle = "#d9a520";
+        cx.beginPath();
+        cx.arc(X, Y - 0.845 * w, 0.017 * w, 0, 6.3);
+        cx.fill();
+        const fw = 0.29 * w,
+          fh = 0.194 * w,
+          n = Math.max(6, Math.min(48, Math.ceil(fw / 3))),
+          K = cv.width / W;
+        for (let i = 0; i < n; i++) {
+          const u = i / n,
+            x0 = Math.round((X + 0.011 * w + u * fw) * K) / K,
+            x1 = Math.round((X + 0.011 * w + ((i + 1) / n) * fw) * K) / K,
+            ph = u * 7 - tt * 4.5 + X * 0.002,
+            dy = Math.sin(ph) * fh * 0.09 * u + u * u * fh * 0.1;
+          if (x1 <= x0) continue;
+          cx.drawImage(fc, u * 300, 0, 300 / n, 200, x0, Y - 0.82 * w + dy, x1 - x0, fh);
+          const sh = Math.cos(ph) * 0.24 * Math.min(1, u * 3);
+          cx.fillStyle = sh > 0 ? "rgba(0,0,0," + sh + ")" : "rgba(255,255,255," + -sh * 0.6 + ")";
+          cx.fillRect(x0, Y - 0.82 * w + dy, x1 - x0, fh);
+        }
+      };
+    }
+    /* bulutlar: yumuşak, gölgeli kümeler */
+    {
+      const CLD = [0, 1, 2, 3].map((v) => {
+        const [c, x] = cvs1(384, 176),
+          N = 34;
+        for (let ps = 0; ps < 2; ps++)
+          for (let i = 0; i < N; i++) {
+            const u = hs(i * 3 + v * 91) * 2 - 1,
+              r = (24 + hs(i * 5 + v * 31) * 34) * (1 - Math.abs(u) * 0.55),
+              X = 192 + u * 135,
+              Y = 118 - hs(i * 7 + v * 13) * 62 * (1 - u * u) - r * 0.2 + (ps ? -7 : 6),
+              g = x.createRadialGradient(X, Y, 0, X, Y, r),
+              q = ps ? "255,255,255" : "186,200,216";
+            g.addColorStop(0, "rgba(" + q + ",.5)");
+            g.addColorStop(0.55, "rgba(" + q + ",.26)");
+            g.addColorStop(1, "rgba(" + q + ",0)");
+            x.fillStyle = g;
+            x.fillRect(X - r, Y - r, r * 2, r * 2);
+          }
+        return c;
+      });
+      skyFx = function (nf) {
+        if (nf > 0.4) {
+          for (let k = 0; k < 90; k++) {
+            const s = 0.8 + hs(k + 9) * 1.1;
+            cx.fillStyle = "rgba(255,255,255," + Math.min(1, (nf - 0.4) * 2) * (0.45 + 0.55 * Math.abs(Math.sin(tt * (0.5 + hs(k)) + k))) + ")";
+            cx.fillRect(mod(hs(k + 1) * W + skyOff * 30, W), hs(k + 2) * H * 0.42, s, s);
+          }
+        }
+        const sx = W * 0.62,
+          sy = H * 0.17 + nf * H * 0.12,
+          r = H * 0.042,
+          dy = nf < 0.55,
+          ov = 1 - Math.min(1, rn * 1.6 + sn * 0.9 + fg * 1.2) * 0.9;
+        cx.globalAlpha = ov;
+        let g = cx.createRadialGradient(sx, sy, r * 0.5, sx, sy, r * (dy ? 6 : 3.4));
+        g.addColorStop(0, dy ? "rgba(255,240,190,.6)" : "rgba(210,222,255,.28)");
+        g.addColorStop(1, "rgba(255,235,180,0)");
+        cx.fillStyle = g;
+        cx.fillRect(sx - r * 6, sy - r * 6, r * 12, r * 12);
+        cx.fillStyle = dy ? "#fff6d2" : "#e9edf7";
+        cx.beginPath();
+        cx.arc(sx, sy, r, 0, 6.3);
+        cx.fill();
+        if (!dy) {
+          cx.fillStyle = "rgba(160,170,195,.5)";
+          for (const [a, b, c] of [[-0.3, -0.2, 0.22], [0.25, 0.25, 0.28], [0.3, -0.4, 0.14]]) {
+            cx.beginPath();
+            cx.arc(sx + a * r, sy + b * r, c * r, 0, 6.3);
+            cx.fill();
+          }
+        }
+        cx.globalAlpha = 0.95 - nf * 0.74;
+        for (let k = 0; k < (ov < 0.6 ? 11 : 7); k++) {
+          const q = H * (0.3 + hs(k + 60) * 0.34),
+            x = mod(hs(k + 40) * W * 1.7 + skyOff * 25 + tt * (2 + hs(k) * 3), W * 1.7) - W * 0.35,
+            y = H * (0.01 + hs(k + 50) * 0.2);
+          cx.drawImage(CLD[k % 4], x, y, q * 2.2, q);
+        }
+        cx.globalAlpha = 1;
+      };
+    }
+    /* yol kenarı reklam panoları: retro, okunur */
+    {
+      const AD = [
+          ["Bozkır Lokantası", "Roadside Diner", "Kuru fasulye, pilav, turşu", "Beans, rice, pickles", "#b5382c", "#f3e4c3"],
+          ["Usta Lastik", "Usta Tyres", "7 gün 24 saat yol yardımı", "Road help day and night", "#1f5f8a", "#f3e4c3"],
+          ["Çınaraltı Çay Bahçesi", "Plane Tree Tea Garden", "Mola ver, demli çay iç", "Take a break, have a tea", "#2f6b45", "#f3e4c3"],
+          ["Hisar Otel", "Hisar Hotel", "Sıcak su, temiz oda", "Hot water, clean rooms", "#d39a2a", "#3a2416"],
+          ["Yıldız Kaset", "Yıldız Tapes", "Yolun türküsü burada", "Songs for the road", "#5a2f63", "#f3e4c3"],
+          ["Emniyet kemerini tak", "Fasten your seat belt", "Evde seni bekleyen var", "Someone is waiting at home", "#2a2a2c", "#ffc20e"],
+        ],
+        C1 = {},
+        board = (k) => {
+          const q = k + LANG;
+          if (C1[q]) return C1[q];
+          const [c, x] = cvs1(512, 256),
+            [a, b, d, e, bg, fg] = AD[k];
+          x.fillStyle = bg;
+          x.fillRect(0, 0, 512, 256);
+          x.globalAlpha = 0.16;
+          x.fillStyle = fg;
+          for (let i = 0; i < 18; i += 2) {
+            x.beginPath();
+            x.moveTo(256, 300);
+            x.arc(256, 300, 460, Math.PI + (i * Math.PI) / 18, Math.PI + ((i + 1) * Math.PI) / 18);
+            x.fill();
+          }
+          x.globalAlpha = 1;
+          x.strokeStyle = fg;
+          x.lineWidth = 6;
+          x.strokeRect(14, 14, 484, 228);
+          x.fillStyle = fg;
+          x.textAlign = "center";
+          x.textBaseline = "middle";
+          x.font = '700 62px OS,"Oleo Script",AK,Georgia,serif';
+          const t = Lz(a, b),
+            w = x.measureText(t).width;
+          if (w > 440) x.font = "700 " + Math.floor((62 * 440) / w) + 'px OS,"Oleo Script",AK,Georgia,serif';
+          x.fillText(t, 256, 104);
+          x.font = "700 34px AK,system-ui,sans-serif";
+          x.fillText(Lz(d, e), 256, 182, 440);
+          return document.fonts && !document.fonts.check('700 62px OS') ? c : (C1[q] = c);
+        };
+      akBoard = (i, a, Yg, w) => {
+        const k = Math.floor(i / 210),
+          sd = k % 2 ? -1 : 1,
+          X = a.sx + sd * 2.5 * w,
+          bw = w * 0.95,
+          bh = bw / 2,
+          top = Yg - w * 1.02;
+        cx.fillStyle = "#4a4f53";
+        for (const s of [-1, 1]) cx.fillRect(X + s * w * 0.32 - w * 0.018, top + bh, w * 0.036, w * 1.02 - bh);
+        cx.fillStyle = "#6d757a";
+        cx.fillRect(X - bw / 2 - w * 0.016, top - w * 0.016, bw + w * 0.032, bh + w * 0.032);
+        cx.drawImage(board(Math.floor(hs(k + 31) * AD.length)), X - bw / 2, top, bw, bh);
+        if (NF > 0.2) {
+          cx.fillStyle = "rgba(10,14,30," + NF * 0.5 + ")";
+          cx.fillRect(X - bw / 2 - w * 0.016, top - w * 0.016, bw + w * 0.032, bh + w * 0.032);
+        }
+      };
+    }
+    /* kısa kenar dikmesi: beyaz, siyah bantlı, reflektörlü */
+    post = function (X, Y, w) {
+      if (w < 15) return;
+      const q = 0.0085 * w,
+        h = 0.105 * w,
+        r = X > W / 2;
+      cx.fillStyle = "#e9e9e4";
+      cx.fillRect(X - q, Y - h, q * 2, h);
+      cx.fillStyle = "rgba(0,0,0,.16)";
+      cx.fillRect(X + q * 0.35, Y - h, q * 0.65, h);
+      cx.fillStyle = "#1c1d1f";
+      cx.fillRect(X - q, Y - h * 0.88, q * 2, h * 0.3);
+      cx.fillStyle = r ? "#ff5a2a" : "#f4f4ee";
+      cx.fillRect(X - q * 0.5, Y - h * 0.82, q, h * 0.18);
+    };
+    /* HGS köprüsü ve radar direği */
+    gantry = function (X, Y, w) {
+      const st = (x, y, a, b) => {
+        const g = a < b ? cx.createLinearGradient(x, 0, x + a, 0) : cx.createLinearGradient(0, y, 0, y + b);
+        g.addColorStop(0, "#6c7479");
+        g.addColorStop(0.35, "#c9cfd2");
+        g.addColorStop(1, "#59616a");
+        cx.fillStyle = g;
+        cx.fillRect(x, y, a, b);
+      };
+      for (const s of [-1, 1]) st(X + s * 1.2 * w - 0.022 * w, Y - 0.72 * w, 0.044 * w, 0.72 * w);
+      st(X - 1.22 * w, Y - 0.72 * w, 2.44 * w, 0.035 * w);
+      st(X - 1.22 * w, Y - 0.62 * w, 2.44 * w, 0.022 * w);
+      for (const u of [-0.75, -0.25, 0.25, 0.75]) {
+        cx.fillStyle = "#2b3034";
+        cx.fillRect(X + u * w - 0.03 * w, Y - 0.6 * w, 0.06 * w, 0.045 * w);
+      }
+      cx.fillStyle = "#fff";
+      cx.beginPath();
+      cx.roundRect(X - 0.26 * w, Y - 0.84 * w, 0.52 * w, 0.17 * w, 0.02 * w);
+      cx.fill();
+      cx.fillStyle = "#0b4ea2";
+      cx.beginPath();
+      cx.roundRect(X - 0.25 * w, Y - 0.83 * w, 0.5 * w, 0.15 * w, 0.015 * w);
+      cx.fill();
+      cx.fillStyle = "#fff";
+      cx.font = "700 " + Math.max(5, w * 0.105) + "px AK,system-ui,sans-serif";
+      cx.textAlign = "center";
+      cx.textBaseline = "middle";
+      cx.fillText("HGS", X, Y - 0.75 * w);
+    };
+    radar = function (X, Y, w) {
+      cx.fillStyle = "#8b9297";
+      cx.fillRect(X - 0.012 * w, Y - 0.58 * w, 0.024 * w, 0.58 * w);
+      cx.fillStyle = "#d9d5c8";
+      cx.beginPath();
+      cx.roundRect(X - 0.075 * w, Y - 0.75 * w, 0.15 * w, 0.18 * w, 0.015 * w);
+      cx.fill();
+      cx.fillStyle = "#1c2125";
+      cx.beginPath();
+      cx.arc(X, Y - 0.69 * w, 0.034 * w, 0, 6.3);
+      cx.fill();
+      cx.fillStyle = "#4b88a8";
+      cx.beginPath();
+      cx.arc(X - 0.008 * w, Y - 0.698 * w, 0.012 * w, 0, 6.3);
+      cx.fill();
+      cx.fillStyle = "#1c2125";
+      cx.fillRect(X - 0.05 * w, Y - 0.625 * w, 0.1 * w, 0.03 * w);
     };
   }
 

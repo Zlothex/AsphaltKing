@@ -26,3 +26,5 @@ Hepsi CC0 (kamu malı). Freesound kayıtlarına ESC-50 veri kümesindeki CC0 iş
 | tren | Train passing by in the desert. Close recording. (California, USA) | felix.blume | http://www.freesound.org/people/felix.blume/sounds/136451/ |
 
 Metal çarpma, alet, kapı, bagaj, kilit, anahtar, kâğıt, bozuk para ve dere sesleri: rubberduck CC0 paketleri (100 CC0 SFX, 100 CC0 wood and metal SFX, 80 CC0 RPG SFX, 100 CC0 SFX 2). Lastik sesi: MMRetro Arcade Sounds Pack (CC0). Kaynak derleme: https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds
+
+Sifon sesi: 100 CC0 SFX 2 içindeki `sfx100v2_loop_water_02` kaydından kesildi (rubberduck, CC0).
