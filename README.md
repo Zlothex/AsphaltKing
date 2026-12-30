@@ -23,6 +23,10 @@ Ok tuşları veya WASD sürüş, H korna, U dörtlü, L far, V kamera, X el fren
 
 ## Son sürümde
 
+- Araba yolda sağlam duruyor: gövde esneyip sallanmaz, süspansiyon daha sıkı
+- Otostopçu yazısız ve tabelasız: yol kenarında bekler, yanında durunca yürüyüp biner, ineceği yerde durunca iner
+- Yolda zaten görünen şeyleri anlatan bildirimler kaldırıldı
+- Yeni sürüm ilk açıldığında güncelleme ekranı (sayaç gösteri amaçlıdır, gerçek indirme birkaç MB)
 - Gerçek araç fiziği: her tekerde ayrı yay ve amortisör, Pacejka tipi lastik, motor torku, vites, diferansiyel, ağırlık aktarımı, hava direnci ve yere basma, saniyede 480 adım
 - Ezilen kaporta: gövde 108 kütle ve elastoplastik yaylardan oluşur, darbenin enerjisi kadar ezilir; tampon, far, ayna ve kapı zorlanınca kopar, tamirde düzelir
 - Ayarlar > Sürüş hissi: Yardımlı, Dengeli, Gerçekçi (direksiyon desteği yok)
