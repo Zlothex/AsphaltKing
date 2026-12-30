@@ -4,7 +4,7 @@ Qulvaris Studios. Emektar ile Türkiye'yi şehir şehir keşfetme oyunu. Tarayı
 
 ## Dosyalar
 
-- `index.html`: oyunun tamamı. GitHub Pages'te açılınca telefona eklenebilir, internet yokken çalışır, yeni sürümü kendisi indirir.
+- `index.html` ve `js/`: oyunun tamamı. GitHub Pages'te açılınca telefona eklenebilir, internet yokken çalışır, yeni sürümü kendisi indirir.
 - `sw.js`, `manifest.webmanifest`, `icon-*.png`: çevrimdışı oynama ve ana ekran simgesi.
 - `src/`: okunabilir kaynaklar (oyun, 3D modeller, araba modeli, sesler, stil, intro).
 
@@ -17,11 +17,18 @@ Ok tuşları veya WASD sürüş, H korna, U dörtlü, L far, V kamera, X el fren
 - Sesler: hepsi gerçek kayıt ve CC0. Liste: [SESLER.md](SESLER.md).
 - 3D: three.js (MIT). Sıkıştırma: fflate (MIT).
 - İl verileri: turkiye-api, Ubeyde Emir Özdemir (MIT).
+- Türkiye il haritası çizimi: turkey-map-react, Erdi Gökçe (MIT).
 - Yazı tipi: Barlow Condensed (OFL). Simgeler: Material Design Icons (Apache 2.0).
 - Keşif kartlarındaki fotoğraflar Openverse üzerinden, sahibi ve lisansıyla birlikte gösterilir.
 
 ## Son sürümde
 
+- Yol üstünde çay bahçesi ve lokantalar: mola ver, yörenin yemeğini tat
+- Fotoğraf defteri: her şehirde vizörü ortala, yıldız topla
+- Gece kampı: hava kararınca sağa çek, çadır kur, ateş yak, uyu
+- Yol arkadaşı: Elif, Kemal Dede ya da Zeynep geçilen yerleri anlatır
+- Yöresel ticaret ve keşfettikçe boyanan Türkiye haritası
+- Uçan paralar, nitro, kupon ve haftalık görevler kaldırıldı; öğretici 3 adım
 - Kontak anahtarı (klavyede K, basılı tut), eski araba bazen zor çalışır
 - Dik tutulan telefonda oyun kendiliğinden yatay çizilir; menüde "Telefona ekle" kısayolu
 - Başta sürücü seçimi, garajdan değiştirilebilir

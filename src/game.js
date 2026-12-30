@@ -3023,6 +3023,9 @@
     akTrade = null,
     akNewMap = null;
   const akHubX = [];
+  let akPal = () => "",
+    akMolas = () => [],
+    akSay = () => false;
   let akBoard = null,
     akSmoke = null;
   let akPh = () => 4,
@@ -19744,6 +19747,7 @@
         [["Keşifler", "Places"], /^$/],
         [["Görevler", "Missions"], /Görevler$|Missions$|Günlük görev|Daily|sözleşme|contract|sefer|trip|Hikâye|Story/i],
         [["Seviye", "Level"], /Meslek|Job|Career|Sürücü seviyesi|Driver level|Başarım|Achiev|Rekor|Record|puan/i],
+        [["Fotoğraflar", "Photos"], /^$/],
       ],
     };
     {
@@ -19789,6 +19793,7 @@
           if (T1 === "g" && c < 4 && akGarage) {
             akGarage(body, c, PLE);
           } else if (T1 === "m" && c === 0 && akAlbum) akAlbum(body);
+          else if (T1 === "m" && c === 3 && akFoto) akFoto(body);
           else
             {
               const A = secs[c],
@@ -20511,7 +20516,7 @@
         return;
       }
       D[c] = Date.now();
-      const r = 400 + 50 * Math.min(12, Math.floor(cnt() / 5));
+      const r = Math.round((400 + 50 * Math.min(12, Math.floor(cnt() / 5))) * (akPal() === "elif" ? 1.2 : 1));
       money += r;
       sx2();
       setTimeout(() => sfx("cash", 0.45), 500);
@@ -21481,7 +21486,7 @@
         if (!play || foot || fy || G.dataset.s || !(dt > 0)) return;
         const d = (pos - p0) / UPK;
         if (!X2.flt && d > 0 && d < 1 && !free() && X2.tutDone) {
-          left2 -= d;
+          left2 -= d * (akPal() === "kemal" ? 0.75 : 1);
           X2.fltK = Math.max(1, Math.round(left2));
           if (left2 <= 0 && speed > MS * 0.3) brk();
         }
@@ -24744,6 +24749,796 @@
     };
   }
 
+  /* ===== v91: mola yerleri, fotoğraf defteri, gece kampı ve yol arkadaşı ===== */
+  let akFoto = null;
+  {
+    const Lz = (a, b) => (LANG === "en" ? b : a),
+      nf0 = (n) => Math.round(n).toLocaleString("tr-TR"),
+      S = (k, v, r) => window.__sfx && window.__sfx.sfx(k, v, r),
+      root = document.getElementById("ak"),
+      box = document.getElementById("ak-mg"),
+      cl01 = (v) => Math.max(0, Math.min(1, v)),
+      D = X2.disc || (X2.disc = {}),
+      YE = X2.ye || (X2.ye = {});
+    /* yöre yemekleri: k ızgara, p etli tabak, c kâse, b pide, t tatlı-börek */
+    const YM = { Adana: ["Adana kebap", "k", "#8a3a22"], Adıyaman: ["Çiğ köfte", "k", "#9a3a20"], Afyonkarahisar: ["Afyon sucuğu", "k", "#8f2a1c"], Ağrı: ["Abdigör köftesi", "p", "#b08a62"], Amasya: ["Keşkek", "c", "#d9b479"], Ankara: ["Ankara tava", "p", "#9a5a30"], Antalya: ["Tahinli piyaz", "c", "#e3cfa0"], Ardahan: ["Ardahan kazı", "p", "#a8652e"], Artvin: ["Laz böreği", "t", "#e0b050"], Aydın: ["Çine köftesi", "k", "#7a4226"], Balıkesir: ["Höşmerim", "t", "#e6bd58"], Bartın: ["Pumpum çorbası", "c", "#dcb46a"], Bilecik: ["Nohutlu mantı", "c", "#dda25a"], Bingöl: ["Mastuva", "c", "#efe6cc"], Bitlis: ["Büryan kebabı", "p", "#99552c"], Bolu: ["Mengen pilavı", "p", "#a86a34"], Burdur: ["Burdur şiş", "k", "#7c4024"], Bursa: ["İskender kebap", "p", "#a2482a"], Çanakkale: ["Peynir helvası", "t", "#e2b25c"], Çankırı: ["Yaren güveci", "c", "#a8522a"], Çorum: ["İskilip dolması", "p", "#a06232"], Denizli: ["Denizli kebabı", "p", "#8f4f2a"], Diyarbakır: ["Kaburga dolması", "p", "#96502a"], Düzce: ["Mancarlı pide", "b", "#cf9648"], Edirne: ["Tava ciğeri", "p", "#6e3a22"], Elazığ: ["Harput köftesi", "c", "#b8542a"], Erzincan: ["Kesme çorbası", "c", "#d8a050"], Erzurum: ["Cağ kebabı", "k", "#84452a"], Eskişehir: ["Çibörek", "b", "#dba54c"], Gaziantep: ["Beyran", "c", "#c04a22"], Giresun: ["Karalahana çorbası", "c", "#6f8a3a"], Gümüşhane: ["Siron", "t", "#e2bd78"], Hakkari: ["Doğaba", "c", "#ece2c4"], Hatay: ["Künefe", "t", "#e08a24"], Iğdır: ["Bozbaş", "c", "#c8782e"], Isparta: ["Kabune pilavı", "p", "#a5683a"], İstanbul: ["Balık ekmek", "b", "#d8a45a"], İzmir: ["Boyoz", "t", "#dba54c"], Kahramanmaraş: ["Tarhana çorbası", "c", "#d98a3a"], Karabük: ["Safranbolu bükmesi", "b", "#d29a4c"], Karaman: ["Batırık", "c", "#c0562c"], Kars: ["Kars kazı", "p", "#a8652e"], Kastamonu: ["Kastamonu etli ekmeği", "b", "#c98f4a"], Kayseri: ["Kayseri mantısı", "c", "#ecd9c0"], Kırıkkale: ["Keskin tava", "p", "#94532c"], Kırklareli: ["Kırklareli köftesi", "k", "#7c452a"], Kırşehir: ["Çullama", "p", "#b47c44"], Kilis: ["Kilis tava", "p", "#9a3f24"], Kocaeli: ["Pişmaniye", "t", "#f3e9d2"], Konya: ["Etliekmek", "b", "#c8823c"], Kütahya: ["Cimcik", "c", "#e2cfa6"], Malatya: ["Kâğıt kebabı", "p", "#96542e"], Manisa: ["Manisa kebabı", "k", "#84452a"], Mardin: ["Sembusek", "b", "#cb8c44"], Mersin: ["Tantuni", "k", "#a24a26"], Muğla: ["Çökertme kebabı", "p", "#9c5a34"], Muş: ["Muş köftesi", "c", "#b5602e"], Nevşehir: ["Testi kebabı", "c", "#a4482a"], Niğde: ["Niğde tava", "p", "#96502c"], Ordu: ["Pancar çorbası", "c", "#6f8a3a"], Osmaniye: ["Tirşik", "c", "#7f9440"], Rize: ["Muhlama", "c", "#ecbe48"], Sakarya: ["Islama köfte", "k", "#7e4326"], Samsun: ["Bafra pidesi", "b", "#d49a48"], Siirt: ["Perde pilavı", "p", "#c08a4a"], Sinop: ["Sinop mantısı", "c", "#e6d3b4"], Sivas: ["Sivas köftesi", "k", "#7c4428"], Şanlıurfa: ["Urfa kebabı", "k", "#824226"], Şırnak: ["Serbidev", "c", "#ecdcae"], Tekirdağ: ["Tekirdağ köftesi", "k", "#7a4226"], Tokat: ["Tokat kebabı", "p", "#8c3f3a"], Trabzon: ["Akçaabat köftesi", "k", "#74401f"], Tunceli: ["Babuko", "c", "#dcb26a"], Uşak: ["Uşak tarhanası", "c", "#d5823a"], Van: ["Keledoş", "c", "#c9a050"], Yozgat: ["Arabaşı", "c", "#d08a3a"], Zonguldak: ["Devrek simidi", "b", "#b9722e"], Lefkoşa: ["Şeftali kebabı", "k", "#84482a"], Girne: ["Molehiya", "c", "#56743a"] },
+      YP = { k: 140, p: 150, c: 80, b: 110, t: 90 },
+      YN = Object.keys(YM).length;
+
+    /* ---------- yol arkadaşları ---------- */
+    const FR = {
+      elif: { n: "Elif", j: ["Tarih meraklısı", "History lover"], u: ["Keşif ödülü %20 fazla", "20% more discovery reward"], o: { f: 1, hs: "l", sk: "#eec39c", c: "#2f7f78", p: "#3a3f55", h: "#4a2615" } },
+      kemal: { n: "Kemal Dede", j: ["Emekli uzun yol şoförü", "Retired long-haul driver"], u: ["Araba daha seyrek arızalanır", "Fewer breakdowns"], o: { f: 0, hs: "s", sk: "#d9a77c", c: "#7a5a3a", p: "#4a4a4e", h: "#d9d4ca" } },
+      zey: { n: "Zeynep", j: ["Fotoğrafçı", "Photographer"], u: ["Fotoğraflarda bir yıldız fazla", "One extra photo star"], o: { f: 1, hs: "s", sk: "#e0b088", c: "#e0a021", p: "#2c3a52", h: "#1d1612" } },
+    };
+    const fr = () => FR[X2.yol] || null,
+      fo = (z, o) => Object.assign({}, z.o, { l: 0.12, r: 0.12, le: 0.3, re: 0.3, y: 0 }, o);
+    akPal = () => X2.yol || "";
+
+    /* ---------- ortak sahne ---------- */
+    const L = {};
+    const stage = (cls, html, draw) => {
+      box.hidden = false;
+      G.classList.add("ak-m");
+      play = false;
+      speed = 0;
+      for (const k in keys) keys[k] = 0;
+      box.innerHTML = '<canvas class="wk"></canvas><div class="ak-st ' + cls + '">' + html + "</div>";
+      const cv1 = box.firstChild,
+        x = cv1.getContext("2d"),
+        T = { cv: cv1, x, el: box.lastChild, on: true };
+      T.sh = (X, Y, r) => {
+        x.fillStyle = "rgba(0,0,0,.28)";
+        x.beginPath();
+        x.ellipse(X, Y, r, r * 0.16, 0, 0, 6.3);
+        x.fill();
+      };
+      T.spr = (k, kind, v, o, X, Y, w) => {
+        const a = A3(),
+          p = (a && a.prop(kind, v, 0, o)) || L[k];
+        if (!p) return;
+        L[k] = p;
+        a.put(x, p, X, Y, w);
+      };
+      T.car = (X, Y, m) => {
+        const a = A3(),
+          o = (a && a.vehicle(vt, vcol, true, 4, akMod(), true)) || L.car;
+        x.fillStyle = "rgba(0,0,0,.32)";
+        x.beginPath();
+        x.ellipse(X - m * 0.5, Y - m * 0.06, m * 1.9, m * 0.16, 0, 0, 6.3);
+        x.fill();
+        if (!o) return;
+        L.car = o;
+        a.put(x, o, X, Y, m * 1.72);
+      };
+      T.close = () => {
+        if (!T.on) return;
+        T.on = false;
+        box.hidden = true;
+        box.innerHTML = "";
+        G.classList.remove("ak-m");
+        tBase = null;
+        play = true;
+        try {
+          sx2();
+          save();
+        } catch (e) {}
+      };
+      let lt = performance.now();
+      const T0 = lt;
+      const f = (now) => {
+        if (!T.on || !cv1.isConnected) return;
+        const dt = Math.min(0.05, (now - lt) / 1000),
+          dp = Math.min(2, devicePixelRatio || 1),
+          W1 = box.clientWidth || W,
+          H1 = box.clientHeight || H;
+        lt = now;
+        if (cv1.width !== Math.round(W1 * dp) || cv1.height !== Math.round(H1 * dp)) {
+          cv1.width = Math.round(W1 * dp);
+          cv1.height = Math.round(H1 * dp);
+        }
+        x.setTransform(dp, 0, 0, dp, 0, 0);
+        x.__k = dp;
+        const a = A3();
+        T.nt = T.nt0 != null ? T.nt0 : NF > 0.5;
+        if (a) a.frame(4, T.nt);
+        draw(x, W1, H1, (now - T0) / 1000, dt, T);
+        requestAnimationFrame(f);
+      };
+      requestAnimationFrame(f);
+      return T;
+    };
+    /* yörenin fonu: gökyüzü, dağlar, ağaçlar, toprak */
+    const fon = (T, x, W1, H1, hy, pr) => {
+      const nt = T.nt,
+        b = bio(Math.floor(pos / SL)),
+        dry = b === 3 || b === 4,
+        eve = !nt && (hr > 17.2 || hr < 7.4),
+        g = x.createLinearGradient(0, 0, 0, hy);
+      g.addColorStop(0, nt ? "#0a1020" : eve ? "#5a7fb4" : "#4f90cf");
+      g.addColorStop(1, nt ? "#2a3350" : eve ? "#f3c48c" : "#e3eff5");
+      x.fillStyle = g;
+      x.fillRect(0, 0, W1, H1);
+      if (nt) {
+        for (let i = 0; i < 90; i++) {
+          x.fillStyle = "rgba(255,248,225," + (0.3 + 0.6 * hs(i + 3)) + ")";
+          const r = 0.7 + hs(i + 60) * 1.2;
+          x.fillRect(hs(i) * W1, hs(i + 200) * hy * 0.85, r, r);
+        }
+        x.fillStyle = "#f6edd0";
+        x.beginPath();
+        x.arc(W1 * 0.8, H1 * 0.15, H1 * 0.045, 0, 6.3);
+        x.fill();
+        x.fillStyle = "#0d1426";
+        x.beginPath();
+        x.arc(W1 * 0.8 + H1 * 0.022, H1 * 0.14, H1 * 0.04, 0, 6.3);
+        x.fill();
+      }
+      for (const [k, yy, c] of [[0.4, 0.8, nt ? "#1c2740" : "#a9c3cf"], [0.7, 0.92, nt ? "#17233a" : dry ? "#b3a27a" : "#86a98e"]]) {
+        x.fillStyle = c;
+        x.beginPath();
+        x.moveTo(0, H1);
+        for (let i = 0; i <= 40; i++) x.lineTo((i / 40) * W1, hy * yy - Math.sin(i * 0.4 * k + 1 + pr * 0.004) * H1 * 0.05 - Math.sin(i * 1.1 * k) * H1 * 0.018);
+        x.lineTo(W1, H1);
+        x.fill();
+      }
+      const gr = x.createLinearGradient(0, hy, 0, H1);
+      gr.addColorStop(0, nt ? "#1f2b20" : dry ? "#b59a62" : "#7ea45a");
+      gr.addColorStop(1, nt ? "#10170f" : dry ? "#8a6f42" : "#4f7538");
+      x.fillStyle = gr;
+      x.fillRect(0, hy, W1, H1);
+      const tk = b === 0 ? "palm" : b === 2 || b === 5 ? "pine" : "tree";
+      for (let i = 0; i < 9; i++) T.spr("ft" + (i % 4) + tk, tk, i % 4, undefined, W1 * (0.02 + i * 0.12) + pr * 1.2, hy + H1 * (0.02 + (i % 3) * 0.012), H1 * (0.1 + (i % 2) * 0.03));
+      return tk;
+    };
+    const tag = (x, W1, H1, t) => {
+      const fs = Math.max(16, Math.min(24, H1 * 0.055));
+      x.font = "700 " + fs + "px AK,system-ui,sans-serif";
+      const w = Math.min(W1 * 0.7, x.measureText(t).width + 40);
+      x.fillStyle = "#f3e4c3";
+      x.beginPath();
+      x.roundRect(W1 / 2 - w / 2, H1 * 0.035, w, fs * 1.9, 8);
+      x.fill();
+      x.fillStyle = "#3a2416";
+      x.textAlign = "center";
+      x.textBaseline = "middle";
+      x.fillText(t, W1 / 2, H1 * 0.035 + fs, w - 24);
+    };
+    const steam = (x, X, Y, r, t) => {
+      for (let i = 0; i < 5; i++) {
+        const q = (t * 0.35 + i * 0.2) % 1;
+        x.fillStyle = "rgba(255,255,255," + 0.2 * (1 - q) * Math.min(1, q * 5) + ")";
+        x.beginPath();
+        x.arc(X + Math.sin(t * 1.3 + i * 2) * r * 0.5, Y - q * r * 5, r * (0.35 + q * 0.8), 0, 6.3);
+        x.fill();
+      }
+    };
+
+    /* ---------- mola yerleri ---------- */
+    const n0 = akNear;
+    const nearDish = (i, k) => {
+      const t = cl01((i * SL - route.start) / route.len),
+        A = CT.find((c) => c[0] === route.from) || CT[0],
+        B = CT.find((c) => c[0] === route.to) || CT[0],
+        la = A[1] + (B[1] - A[1]) * t,
+        lo = A[2] + (B[2] - A[2]) * t;
+      const N1 = CT.filter((c) => YM[c[0]]).map((c) => [(c[1] - la) ** 2 + ((c[2] - lo) * 0.77) ** 2, c[0]]).sort((p, q) => p[0] - q[0]);
+      return N1[Math.min(k || 0, N1[k || 0][0] < 2.6 ? 9 : 0)][1];
+    };
+    const molas = () => {
+      if (!route) return [];
+      if (route._mo && route._ms === route.start) return route._mo;
+      const R1 = [];
+      route._mo = R1;
+      route._ms = route.start;
+      const s = Math.round(route.start / SL),
+        e = s + Math.round(route.len / SL) - 260;
+      for (let k = s + 330, n = 0; k < e; k += 560, n++) {
+        for (let i = k; i < k + 200; i += 11) {
+          let ok = true;
+          for (let j = i - 42; j < i + 12 && ok; j += 3) if (n0(j) || roadAt(j).length) ok = false;
+          if (!ok) continue;
+          const lk = n % 2 === 1,
+            c = nearDish(i, Math.floor(n / 2) % 3);
+          R1.push({ i, k: lk ? "lokanta" : "kahve", c, t: lk ? ["Şoförler Lokantası", "Anadolu Sofrası", "Yol Lokantası"][Math.floor(hs(i) * 3)] : ["Çay Bahçesi", "Köy Kahvesi", "Çınaraltı"][Math.floor(hs(i) * 3)] });
+          break;
+        }
+      }
+      return R1;
+    };
+    akMolas = molas;
+    akNear = (i) => n0(i) || molas().some((q) => i > q.i - 40 && i < q.i + 9);
+    const nearM = (r) => {
+      const p = pos / SL;
+      return molas().find((q) => Math.abs(q.i - p - 1) < r) || null;
+    };
+    {
+      const x0 = x3Seg;
+      x3Seg = function (i, a, Yg, w) {
+        x0(i, a, Yg, w);
+        if (w < 5 || fy || !route) return;
+        for (const q of molas()) {
+          if (i === q.i) {
+            cx.fillStyle = "rgba(0,0,0,.22)";
+            cx.beginPath();
+            cx.ellipse(a.sx + 2.0 * w, Yg, w * 0.68, w * 0.05, 0, 0, 6.3);
+            cx.fill();
+            akProp("scene", 0, a.sx + 2.0 * w, Yg, w * 0.86, { k: q.k, o: { t: q.t } });
+          } else if (i === q.i - 30) {
+            const X = a.sx + 1.75 * w,
+              bw = w * 1.05,
+              bh = w * 0.42,
+              y = Yg - w * 1.02;
+            akPosts(X, y, Yg, bw, w);
+            akPanel(X, y, bw, bh, "#0f4fa0", w);
+            cx.fillStyle = "#fff";
+            cx.textAlign = "center";
+            cx.textBaseline = "middle";
+            cx.font = "700 " + Math.max(6, w * 0.15) + "px AK,system-ui,sans-serif";
+            cx.fillText(q.t, X, y + bh * 0.36, bw * 0.9);
+            cx.font = "500 " + Math.max(6, w * 0.1) + "px AK,system-ui,sans-serif";
+            cx.fillText("300 m", X, y + bh * 0.74, bw * 0.9);
+          }
+        }
+      };
+    }
+    const mola = (q) => {
+      const y = YM[q.c],
+        pr = YP[y[1]],
+        tea = 10,
+        f = fr();
+      let ord = "",
+        ot = 0,
+        done = "";
+      const T = stage(
+        "mo",
+        '<button data-k="t">' + Lz("Çay iç", "Have tea") + "<small>" + tea + ' ₺</small></button><button data-k="d">' + y[0] + "<small>" + pr + ' ₺</small></button><button class="x" data-k="x">' + Lz("Yola devam", "Back on the road") + "</button>",
+        (x, W1, H1, t, dt, T) => {
+          const hy = H1 * 0.5,
+            m0 = H1 * 0.105,
+            m = H1 * 0.36,
+            cX = W1 * 0.5,
+            Y = H1 * 0.9;
+          fon(T, x, W1, H1, hy, 0);
+          T.car(W1 * 0.13, H1 * 0.68, H1 * 0.12);
+          T.sh(cX, H1 * 0.66, H1 * 0.62);
+          T.spr("mo" + q.k + q.t, "scene", 0, { k: q.k, o: { t: q.t } }, cX, H1 * 0.67, m0 * 5 * 0.93);
+          /* ön plan taş zemin */
+          x.fillStyle = T.nt ? "#34302a" : "#b7a98f";
+          x.beginPath();
+          x.moveTo(cX - W1 * 0.36, H1 * 0.7);
+          x.lineTo(cX + W1 * 0.36, H1 * 0.7);
+          x.lineTo(cX + W1 * 0.6, H1);
+          x.lineTo(cX - W1 * 0.6, H1);
+          x.fill();
+          x.strokeStyle = "rgba(60,48,34,.22)";
+          x.lineWidth = 1.4;
+          for (let i = -7; i <= 7; i++) {
+            x.beginPath();
+            x.moveTo(cX + (i / 7) * W1 * 0.36, H1 * 0.7);
+            x.lineTo(cX + (i / 7) * W1 * 0.6, H1);
+            x.stroke();
+          }
+          for (const u of [0.76, 0.84, 0.94]) {
+            x.beginPath();
+            x.moveTo(cX - W1 * (0.36 + (u - 0.7) * 0.8), H1 * u);
+            x.lineTo(cX + W1 * (0.36 + (u - 0.7) * 0.8), H1 * u);
+            x.stroke();
+          }
+          const e = ord ? t - ot : 0,
+            bite = ord && e < 5.5 ? Math.max(0, Math.sin(e * 2.3)) : 0,
+            sit = (k, o, X, s, bb) => {
+              T.sh(X, Y, m * 0.3);
+              T.spr("tb" + k, "sm", 0, { k: "tabure", c: k === "f" ? 1 : 0 }, X, Y, m);
+              T.spr("st" + k, "man", 0, Object.assign(o, { sq: 1, y: s * 1.0, l: 0.75, r: 0.75 + Math.round(bb * 5) * 0.17, le: 0.55, re: 0.7 + Math.round(bb * 5) * 0.12, hp: bb > 0.5 ? 0.12 : 0 }), X, Y - m * 0.03, m);
+            };
+          sit("m", akMe({}), cX - m * 0.72, 1, bite);
+          if (f) sit("f", fo(f), cX + m * 0.72, -1, ord ? Math.max(0, Math.sin(e * 1.9 + 1.6)) * (e < 5.5 ? 1 : 0) : 0);
+          T.sh(cX, Y + H1 * 0.015, m * 0.62);
+          T.spr("ms" + ord, "sm", 0, { k: "masa", t: ord ? (f ? 2 : 1) : 0, d: ord === "d" ? y[1] : 0, dc: y[2] }, cX, Y + H1 * 0.02, m);
+          if (ord) {
+            steam(x, cX - m * 0.2, Y - m * 0.86, m * 0.05, t);
+            if (ord === "d") steam(x, cX, Y - m * 0.84, m * 0.07, t + 1);
+          }
+          tag(x, W1, H1, done || q.t + " · " + q.c);
+        },
+      );
+      S("tea", 0.6);
+      T.el.onclick = (ev) => {
+        const b = ev.target.closest("button");
+        if (!b) return;
+        const k = b.dataset.k;
+        if (k === "x") return T.close();
+        const c = k === "t" ? tea : pr;
+        if (money < c) return void (done = Lz("Paran yetmiyor", "Not enough money"));
+        money -= c;
+        ord = k;
+        ot = (performance.now() - T.t0) / 1000;
+        ST.rest = (ST.rest || 0) + 1;
+        fatigue = Math.max(0, fatigue - (k === "t" ? 35 : 60));
+        S(k === "t" ? "tea" : "sizzle", 0.7);
+        setTimeout(() => S("coins", 0.4), 500);
+        if (k === "d") {
+          const nw = !YE[q.c];
+          YE[q.c] = 1;
+          done = nw ? Lz("Yeni lezzet: ", "New dish: ") + y[0] + " · " + Object.keys(YE).length + "/" + YN : y[0] + Lz(", afiyet olsun", ", enjoy");
+        } else done = Lz("Çay iyi geldi, dinlendin", "The tea did you good");
+        b.disabled = true;
+      };
+      T.t0 = performance.now();
+    };
+
+    /* ---------- gece kampı ---------- */
+    const flame = (x, X, Y, r, t) => {
+      x.save();
+      x.globalCompositeOperation = "lighter";
+      const g = x.createRadialGradient(X, Y - r * 0.5, 0, X, Y - r * 0.5, r * 7);
+      g.addColorStop(0, "rgba(255,150,50," + (0.4 + Math.sin(t * 13) * 0.04) + ")");
+      g.addColorStop(0.35, "rgba(230,95,25,.13)");
+      g.addColorStop(1, "rgba(200,70,10,0)");
+      x.fillStyle = g;
+      x.fillRect(X - r * 7, Y - r * 7.5, r * 14, r * 14);
+      for (let i = 0; i < 26; i++) {
+        const q = (t * (0.9 + hs(i) * 0.6) + hs(i + 40)) % 1,
+          rr = r * 0.52 * (1 - q) * (0.6 + hs(i + 9) * 0.6),
+          px1 = X + (hs(i + 20) - 0.5) * r * 1.1 * (1 - q * 0.8) + Math.sin(t * 6 + i) * r * 0.1 * q,
+          py = Y - r * 0.15 - q * r * 2.1,
+          f = x.createRadialGradient(px1, py, 0, px1, py, rr + 1);
+        f.addColorStop(0, q < 0.35 ? "rgba(255,225,130,.75)" : "rgba(255,140,40,.6)");
+        f.addColorStop(1, "rgba(220,50,5,0)");
+        x.fillStyle = f;
+        x.beginPath();
+        x.ellipse(px1, py, rr + 1, (rr + 1) * 1.5, 0, 0, 6.3);
+        x.fill();
+      }
+      for (let i = 0; i < 9; i++) {
+        const q = (t * 0.45 + hs(i + 70)) % 1;
+        x.fillStyle = "rgba(255,190,90," + (1 - q) + ")";
+        x.fillRect(X + Math.sin(t * 2 + i * 3) * r * q * 1.2 + (hs(i) - 0.5) * r, Y - r - q * r * 4.5, 1.8, 1.8);
+      }
+      x.restore();
+    };
+    const camp = () => {
+      const f = fr();
+      let st1 = 0,
+        at = 0,
+        fd = 0,
+        msg = Lz("Gece kampı", "Night camp");
+      const LB = [Lz("Çadırı kur", "Pitch the tent"), Lz("Ateşi yak", "Light the fire"), Lz("Çay demle", "Brew tea"), Lz("Uyu", "Sleep")];
+      const T = stage("kp", '<button data-k="n">' + LB[0] + '</button><button class="x" data-k="x">' + Lz("Vazgeç", "Leave") + "</button>", (x, W1, H1, t, dt, T) => {
+        const hy = H1 * 0.56,
+          m = H1 * 0.27,
+          e = t - at,
+          Y = H1 * 0.86;
+        fon(T, x, W1, H1, hy, 0);
+        T.car(W1 * 0.17, H1 * 0.76, H1 * 0.17);
+        const wk = 0.01 + Math.round(((t * 8) % 6.283) * 1.27) / 1.27,
+          fX = W1 * 0.5,
+          sit = st1 >= 2 && !(st1 === 2 && e < 1.5);
+        const tp = st1 < 1 ? 0 : st1 === 1 ? cl01(e / 2.4) : 1;
+        if (tp > 0.05) {
+          T.sh(W1 * 0.79, H1 * 0.8, m * 1.6);
+          T.spr("cd" + Math.round(tp * 8), "sm", 0, { k: "cadir", p: Math.round(tp * 8) }, W1 * 0.79, H1 * 0.82, m * 0.98);
+        }
+        if (st1 >= 1) {
+          T.spr("ktk", "sm", 0, { k: "kutuk" }, fX - m * 1.35, Y - m * 0.02, m);
+          if (f) T.spr("ktk", "sm", 0, { k: "kutuk" }, fX + m * 1.35, Y - m * 0.02, m);
+        }
+        const mm = (k, o, X, Y1) => {
+          T.sh(X, Y1, m * 0.3);
+          T.spr("cm" + k, "man", 0, o, X, Y1, m);
+        };
+        const sip = st1 >= 3 ? Math.max(0, Math.sin(t * 1.4)) : 0;
+        if (sit) {
+          mm("a", akMe({ sq: 1, y: 0.95, l: 0.9, r: 0.9 + Math.round(sip * 5) * 0.15, le: 0.5, re: 0.6 + Math.round(sip * 5) * 0.15 }), fX - m * 1.3, Y);
+          if (f) mm("b", fo(f, { sq: 1, y: -0.95, l: 0.9, r: 0.9, le: 0.6, re: 0.6 }), fX + m * 1.3, Y);
+        } else {
+          const bs = st1 === 1 && e < 2.4;
+          mm("a", akMe(bs ? { y: 1.3, b: 0.5, l: 1.1, r: 1.1 + Math.round(Math.sin(t * 9) * 2) * 0.12 } : { y: 0.5, l: 0.15, r: 0.15 }), bs ? W1 * 0.79 - m * 1.9 : fX - m * 1.0, bs ? H1 * 0.83 : Y);
+          if (f) mm("b", fo(f, bs ? { y: -1.3, w: 0, b: 0.4, l: 1, r: 1.1 } : { y: -0.5 }), bs ? W1 * 0.79 + m * 1.75 : fX + m * 0.95, bs ? H1 * 0.83 : Y);
+        }
+        if (st1 >= 1 && (st1 > 1 || e > 2.4)) {
+          T.sh(fX, Y + m * 0.04, m * 0.6);
+          T.spr("odn", "sm", 0, { k: "odun" }, fX, Y + m * 0.08, m);
+        }
+        if (st1 >= 2 && fd < 1) flame(x, fX, Y - m * 0.02, m * 0.3 * cl01(e * (st1 === 2 ? 1 : 9)), t);
+        if (st1 >= 3) {
+          T.spr("dml", "sm", 0, { k: "demlik" }, fX, Y + m * 0.1, m);
+          steam(x, fX + m * 0.24, Y - m * 0.75, m * 0.06, t);
+        }
+        if (st1 === 4) {
+          fd = cl01(e / 1.6);
+          x.fillStyle = "rgba(6,9,18," + fd + ")";
+          x.fillRect(0, 0, W1, H1);
+          if (fd >= 1) {
+            x.fillStyle = "#f3e4c3";
+            x.font = "700 " + Math.max(24, H1 * 0.09) + "px AK,system-ui,sans-serif";
+            x.textAlign = "center";
+            x.textBaseline = "middle";
+            x.fillText(Lz("Günaydın", "Good morning"), W1 / 2, H1 * 0.45);
+          }
+          if (e > 3.6) {
+            fatigue = 0;
+            if (!LW.on) hr = 7;
+            ST.rest = (ST.rest || 0) + 1;
+            X2.kamp = (X2.kamp || 0) + 1;
+            S("rooster", 0.6);
+            T.close();
+            toast(Lz("Dinç uyandın, yorgunluk sıfırlandı", "You woke up fully rested"));
+          }
+        } else tag(x, W1, H1, msg);
+      });
+      T.nt0 = true;
+      const T0 = performance.now();
+      T.el.onclick = (ev) => {
+        const b = ev.target.closest("button");
+        if (!b || st1 === 4) return;
+        if (b.dataset.k === "x") return T.close();
+        const t = (performance.now() - T0) / 1000;
+        if (st1 === 1 && t - at < 2.4) return;
+        st1++;
+        at = t;
+        S(["", "door", "sizzle", "tea", "wind"][st1], 0.6);
+        if (st1 === 3) fatigue = Math.max(0, fatigue - 25);
+        msg = ["", Lz("Çadır kuruluyor", "Pitching the tent"), Lz("Ateş yandı, ısınıyorsun", "The fire is warm"), Lz("Ateşte çay, yıldızların altında", "Tea by the fire")][st1] || "";
+        if (st1 < 4) b.textContent = LB[st1];
+        else T.el.hidden = true;
+      };
+    };
+
+    /* ---------- fotoğraf defteri ---------- */
+    const FK = "akfoto";
+    let FT = {};
+    try {
+      FT = JSON.parse(localStorage.getItem(FK) || "{}") || {};
+    } catch (e) {}
+    const stars = (n) => '<span class="yz" aria-label="' + n + '/3">' + [0, 1, 2].map((i) => '<svg viewBox="0 0 24 24" class="' + (i < n ? "on" : "") + '"><path d="M12 2l3 6.6 7.2.8-5.4 4.8 1.6 7.1L12 17.6l-6.4 3.7 1.6-7.1L1.800 9.400l7.200-.8z"/></svg>').join("") + "</span>";
+    const foto = (c, U) => {
+      const D1 = DSC[c],
+        f = fr();
+      let ox = (Math.random() < 0.5 ? -1 : 1) * 0.55,
+        oy = 0.16,
+        z = 0.72,
+        dg = null,
+        fl = 0,
+        shot = 0;
+      const T = stage("ft", '<div class="zm"><button data-k="-" aria-label="' + Lz("Uzaklaş", "Zoom out") + '">−</button><button data-k="+" aria-label="' + Lz("Yakınlaş", "Zoom in") + '">+</button></div><button class="dk" data-k="s" aria-label="' + Lz("Fotoğraf çek", "Take photo") + '"></button><button class="x" data-k="x">' + Lz("Geri", "Back") + "</button>", (x, W1, H1, t, dt, T) => {
+        window.__ak19.pp = ox;
+        window.__ak19.py = oy;
+        const sway = shot ? 0 : 1,
+          px1 = (ox + Math.sin(t * 0.9) * 0.012 * sway) * W1 * 0.6,
+          py = (oy + Math.sin(t * 1.3) * 0.01 * sway) * H1,
+          k = z;
+        fon(T, x, W1, H1, H1 * 0.56 + py * 0.7, px1 * 0.35);
+        const X = W1 / 2 + px1,
+          Y = H1 * 0.72 + py + (k - 0.72) * H1 * 0.25,
+          sw = H1 * 0.95 * k;
+        T.sh(X, Y, sw * 0.62);
+        T.spr("fs" + c, "scene", 0, { k: D1[0], o: D1[1] }, X, Y, sw);
+        T.sh(X - sw * 0.5, Y + sw * 0.07, sw * 0.06);
+        T.spr("fm", "man", 0, akMe({ y: 0.25, l: 0.2, r: 2.5, re: 0.3 }), X - sw * 0.5, Y + sw * 0.075, sw * 0.2);
+        if (f) {
+          T.sh(X - sw * 0.36, Y + sw * 0.07, sw * 0.06);
+          T.spr("fp", "man", 0, fo(f, { y: -0.15 }), X - sw * 0.36, Y + sw * 0.08, sw * 0.2);
+        }
+        if (shot === 1) {
+          /* fotoğraf vizör çizgileri olmadan kaydedilir */
+          shot = 2;
+          fl = 1;
+          const q = document.createElement("canvas"),
+            s = T.cv.height * 0.8,
+            w = s * 1.32;
+          q.width = 264;
+          q.height = 200;
+          q.getContext("2d").drawImage(T.cv, (T.cv.width - w) / 2, T.cv.height * 0.09, w, s, 0, 0, 264, 200);
+          const er = Math.hypot(px1 / H1, (py - H1 * 0.0) / H1 * 0.9),
+            zr = Math.abs(k - 0.9),
+            ln = hr > 6.5 && hr < 19;
+          let n = 1 + (er < 0.12 ? 1 : 0) + (er < 0.12 && zr < 0.16 && ln ? 1 : 0) + (X2.yol === "zey" ? 1 : 0);
+          n = Math.min(3, n);
+          const o = FT[c],
+            nw = !o || n >= o.s,
+            pay = nw ? (n - (o ? o.s : 0)) * 100 : 0;
+          money += pay;
+          const u = q.toDataURL("image/jpeg", 0.72);
+          if (nw) {
+            FT[c] = { d: Date.now(), s: n, u };
+            try {
+              localStorage.setItem(FK, JSON.stringify(FT));
+            } catch (e) {}
+          }
+          const tip = n > 2 ? Lz("Harika kare, deftere girdi.", "Great shot, it is in your album.") : er >= 0.12 ? Lz("Konuyu tam ortaya al.", "Centre the subject.") : !ln ? Lz("Gündüz ışığında daha iyi çıkar.", "Daylight works better.") : Lz("Kareyi biraz daha doldur ya da uzaklaş.", "Adjust the zoom a little.");
+          setTimeout(() => {
+            if (!T.on) return;
+            T.el.innerHTML = '<div class="pol"><img alt="" src="' + u + '"><b>' + c + "</b>" + stars(n) + "<p>" + tip + (pay ? "<br><strong>+" + pay + " ₺</strong>" : "") + '</p><div><button data-k="r">' + Lz("Yeniden çek", "Retake") + '</button><button data-k="x">' + Lz("Tamam", "Done") + "</button></div></div>";
+          }, 650);
+        }
+        if (!shot) {
+          x.strokeStyle = "rgba(255,255,255,.9)";
+          x.lineWidth = 3;
+          const bh = H1 * 0.8,
+            bw = bh * 1.32,
+            x0 = W1 / 2 - bw / 2,
+            y0 = H1 * 0.09,
+            q = H1 * 0.09;
+          x.fillStyle = "rgba(10,12,14,.5)";
+          x.fillRect(0, 0, W1, y0);
+          x.fillRect(0, y0 + bh, W1, H1);
+          x.fillRect(0, y0, x0, bh);
+          x.fillRect(x0 + bw, y0, W1, bh);
+          x.beginPath();
+          for (const [a, b, sx1, sy] of [[x0, y0, 1, 1], [x0 + bw, y0, -1, 1], [x0, y0 + bh, 1, -1], [x0 + bw, y0 + bh, -1, -1]]) {
+            x.moveTo(a + sx1 * q, b);
+            x.lineTo(a, b);
+            x.lineTo(a, b + sy * q);
+          }
+          x.stroke();
+          x.lineWidth = 1;
+          x.strokeStyle = "rgba(255,255,255,.35)";
+          x.beginPath();
+          for (const u of [1 / 3, 2 / 3]) {
+            x.moveTo(x0 + bw * u, y0);
+            x.lineTo(x0 + bw * u, y0 + bh);
+            x.moveTo(x0, y0 + bh * u);
+            x.lineTo(x0 + bw, y0 + bh * u);
+          }
+          x.stroke();
+          const ok = Math.hypot(px1 / H1, (py / H1) * 0.9) < 0.12;
+          x.strokeStyle = ok ? "#7ddc6a" : "#ffc20e";
+          x.lineWidth = 3;
+          x.strokeRect(W1 / 2 - H1 * 0.06, y0 + bh * 0.5 - H1 * 0.045, H1 * 0.12, H1 * 0.09);
+        }
+        if (fl > 0) {
+          x.fillStyle = "rgba(255,255,255," + fl + ")";
+          x.fillRect(0, 0, W1, H1);
+          fl -= dt * 2.2;
+        }
+      });
+      T.cv.style.touchAction = "none";
+      /* dik telefonda oyun döndüğü için parmak yönü de döndürülür */
+      const rot = () => {
+          const r = T.cv.getBoundingClientRect();
+          return r.height > r.width !== T.cv.height > T.cv.width;
+        },
+        pt = (e) => (rot() ? [e.clientY, -e.clientX] : [e.clientX, e.clientY]);
+      T.cv.onpointerdown = (e) => {
+        dg = pt(e);
+        try {
+          T.cv.setPointerCapture(e.pointerId);
+        } catch (q) {}
+      };
+      T.cv.onpointermove = (e) => {
+        if (!dg || shot) return;
+        const p = pt(e);
+        ox = Math.max(-0.9, Math.min(0.9, ox + (p[0] - dg[0]) / ((box.clientWidth || W) * 0.6)));
+        oy = Math.max(-0.35, Math.min(0.35, oy + (p[1] - dg[1]) / (box.clientHeight || H)));
+        dg = p;
+      };
+      T.cv.onpointerup = T.cv.onpointercancel = () => (dg = null);
+      T.el.onclick = (ev) => {
+        const b = ev.target.closest("button");
+        if (!b) return;
+        const k = b.dataset.k;
+        if (k === "x") {
+          T.close();
+          if (U) U.back(c);
+        } else if (k === "s") {
+          if (!shot) {
+            shot = 1;
+            S("shutter", 0.9);
+          }
+        } else if (k === "r") {
+          T.close();
+          foto(c, U);
+        } else z = Math.max(0.5, Math.min(1.35, z + (k === "+" ? 0.09 : -0.09)));
+      };
+    };
+    akFoto = (el) => {
+      const K = Object.keys(FT).sort((a, b) => FT[b].d - FT[a].d),
+        h = document.createElement("div");
+      h.className = "ak-ft";
+      h.innerHTML =
+        "<h3>" + Lz("Fotoğraflar", "Photos") + " <em>" + K.length + "/" + Object.keys(DSC).length + "</em></h3>" +
+        (K.length ? '<div class="pg">' + K.map((c) => '<figure><img alt="" src="' + String(FT[c].u).replace(/"/g, "") + '"><figcaption>' + c + "</figcaption>" + stars(FT[c].s) + "<small>" + new Date(FT[c].d).toLocaleDateString("tr-TR", { day: "numeric", month: "long" }) + "</small></figure>").join("") + "</div>" : "<p>" + Lz("Bir şehirde durup fotoğraf çektiğinde kare buraya yapışır.", "Stop in a town and take a photo to fill this page.") + "</p>") +
+        "<h3>" + Lz("Tadılan yemekler", "Dishes tasted") + " <em>" + Object.keys(YE).length + "/" + YN + "</em></h3>" +
+        (Object.keys(YE).length ? '<div class="yl">' + Object.keys(YE).filter((c) => YM[c]).map((c) => "<span><b>" + YM[c][0] + "</b>" + c + "</span>").join("") + "</div>" : "<p>" + Lz("Yol üstündeki lokanta ve çay bahçelerinde yörenin yemeğini tadabilirsin.", "Try the local dish at roadside places.") + "</p>");
+      h.querySelectorAll("figure").forEach((q, i) => q.style.setProperty("--r", ((i * 37) % 5) - 2 + "deg"));
+      el.appendChild(h);
+    };
+
+    /* ---------- yol arkadaşı seçimi ---------- */
+    const face = (c, z, y) => {
+      const a = A3();
+      if (!a) return false;
+      a.frame(3, false);
+      const p = a.prop("man", 0, 0, fo(z, { y: y || 0 }));
+      if (!p) return false;
+      const x = c.getContext("2d"),
+        H1 = c.height;
+      x.fillStyle = "#f0a51f";
+      x.fillRect(0, 0, c.width, H1);
+      x.fillStyle = "rgba(255,240,205,.55)";
+      x.beginPath();
+      x.arc(c.width / 2, H1 * 0.52, H1 * 0.42, 0, 6.3);
+      x.fill();
+      x.__k = 1;
+      const m = H1 * 1.75;
+      a.put(x, p, c.width / 2, H1 * 0.42 + m * 1.62, m);
+      return true;
+    };
+    const paint = (c, z) => {
+      if (c.isConnected && !face(c, z)) setTimeout(() => paint(c, z), 90);
+    };
+    const pals = (after) => {
+      const d = document.createElement("div");
+      d.className = "ak-pal";
+      const K = Object.keys(FR);
+      d.innerHTML =
+        "<section><h2>" + Lz("Yanına kim otursun?", "Who rides along?") + '</h2><div class="pr">' +
+        K.map((k) => '<button data-k="' + k + '" class="' + (X2.yol === k ? "on" : "") + '"><canvas width="150" height="150"></canvas><b>' + FR[k].n + "</b><span>" + Lz(...FR[k].j) + "</span><small>" + Lz(...FR[k].u) + "</small></button>").join("") +
+        '</div><button class="no" data-k="">' + Lz("Tek başıma gideyim", "I will drive alone") + "</button></section>";
+      G.appendChild(d);
+      d.querySelectorAll("canvas").forEach((c, i) => paint(c, FR[K[i]]));
+      d.onclick = (e) => {
+        const b = e.target.closest("button");
+        if (!b) return;
+        X2.yol = b.dataset.k;
+        sx2();
+        d.remove();
+        hi = 1;
+        after && after();
+      };
+    };
+    let hi = 0;
+    setInterval(() => {
+      try {
+        const h = document.querySelector("#tg-gp .ak-dr:not(.ak-ya)");
+        if (!h || document.querySelector(".ak-ya")) return;
+        const b = document.createElement("button");
+        b.className = "ak-dr ak-ya";
+        b.textContent = Lz("Yol arkadaşı: ", "Companion: ") + (fr() ? fr().n : Lz("yok", "none"));
+        b.onclick = (e) => {
+          e.stopPropagation();
+          pals(() => b.remove());
+        };
+        h.after(b);
+      } catch (e) {}
+    }, 300);
+
+    /* ---------- konuşma balonu ---------- */
+    const bl = document.createElement("div");
+    bl.className = "ak-yl";
+    bl.hidden = true;
+    bl.innerHTML = '<canvas width="96" height="96"></canvas><p></p>';
+    root.appendChild(bl);
+    let sayT = 0,
+      last = -99,
+      shown = "";
+    const said = {};
+    const say = (id, tx, gap) => {
+      const f = fr(),
+        n = performance.now() / 1000;
+      if (!f || n - last < (gap || 26) || said[id] || document.querySelector("#ak .ak-toast.on")) return false;
+      said[id] = 1;
+      last = n;
+      if (shown !== X2.yol) {
+        shown = X2.yol;
+        paint(bl.firstChild, f);
+      }
+      bl.lastChild.innerHTML = "<b></b>";
+      bl.lastChild.firstChild.textContent = f.n;
+      bl.lastChild.append(tx);
+      bl.hidden = false;
+      sayT = n + Math.max(5, tx.length * 0.075);
+      S("page", 0.3);
+      return true;
+    };
+    akSay = say;
+    const one = (s) => String(s).split(/(?<=\.)\s+/)[0],
+      pk = (o) => o[X2.yol] || o.elif;
+    let wC = "",
+      wR = 0,
+      wN = 0;
+    setInterval(() => {
+      try {
+        const n = performance.now() / 1000,
+          lv = play && !G.dataset.s && !fy && !foot && route;
+        if (!bl.hidden && (n > sayT || !lv)) bl.hidden = true;
+        if (!lv || !fr() || LANG === "en") return;
+        const k = route.start + "",
+          p = pos / SL;
+        if (hi) {
+          hi = 0;
+          last = -99;
+          delete said["hi" + X2.yol];
+          return void say("hi" + X2.yol, pk({ elif: "Hazırım. Geçtiğimiz yerleri sana anlatırım.", kemal: "Bismillah, yolumuz açık olsun evlat.", zey: "Makinem hazır, güzel bir yer görürsen dur." }));
+        }
+        if (X2.flt) return void say("f" + X2.flt + k, pk({ elif: "Arabadan bir ses geldi, sağa çekelim mi?", kemal: "Bu sesi tanırım, sağa çek de bir bakalım.", zey: "Bir şey bozuldu galiba, kenara çekelim." }), 8);
+        for (const q of akSpots()) {
+          const d = q.i - p;
+          if (d > 40 && d < 150 && q.c !== route.from && !D[q.c]) if (say("c" + q.c + k, q.c + pk({ elif: " çok yakın. ", kemal: " göründü sayılır. ", zey: " yakında, durup çekelim. " }) + one(DSC[q.c][4]))) return;
+        }
+        const m = molas().find((q) => q.i - p > 34 && q.i - p < 70);
+        if (m && fatigue > 45 && say("m" + m.i + k, m.t + " ileride, " + pk({ elif: "bir çay içsek iyi olur.", kemal: "yorgun şoför yola çıkmaz, dur bir çay içelim.", zey: "biraz mola verelim mi?" }))) return;
+        if (fatigue > 75 && say("t" + Math.floor(n / 200), pk({ elif: "Gözlerin kapanıyor, bir yerde dinlen.", kemal: "Uykuyla inat olmaz evlat, mola ver.", zey: "Çok yoruldun, bir yerde duralım." }))) return;
+        const nt = NF > 0.5;
+        if (nt && !wN && say("n" + k, pk({ elif: "Gece çöktü. Sağa çekip kamp kurabiliriz.", kemal: "Gece yolu dikkat ister. İstersen kamp kuralım.", zey: "Yıldızlar çok net, kamp kuralım mı?" }))) wN = 1;
+        if (!nt) wN = 0;
+        if (rn > 0.3 && !wR && say("r" + k, pk({ elif: "Yağmur başladı, silecekleri açalım.", kemal: "Yağmurda fren uzar, takip mesafeni aç.", zey: "Yağmur sonrası gökkuşağı çıkabilir." }))) wR = 1;
+        if (rn < 0.1) wR = 0;
+        if ((speed / MS) * 120 > (window.__akCity ? 88 : 125) && say("h" + Math.floor(n / 240), pk({ elif: "Biraz hızlı gidiyoruz, radar olabilir.", kemal: "Acele giden ecele gider, yavaş evlat.", zey: "Bu hızda manzara göremiyorum." }))) return;
+        /* geçilen ilin kısa bilgisi */
+        const c = nearDish(p);
+        if (c !== wC && p > route.start / SL + 200) {
+          const f0 = wC === "";
+          wC = c;
+          if (!f0 && DSC[c] && c !== route.to && c !== route.from) say("g" + c, "Şimdi " + c + " tarafındayız. " + one(DSC[c][4]), 40);
+        }
+      } catch (e) {}
+    }, 500);
+
+    /* ---------- düğmeler ---------- */
+    const btn = document.createElement("button");
+    btn.className = "ak-do ak-mo";
+    btn.hidden = true;
+    root.appendChild(btn);
+    let act = null,
+      pre = "",
+      tol = "";
+    btn.onclick = () => act && act();
+    addEventListener("keydown", (e) => {
+      if ((e.code === "KeyG" || e.code === "Enter") && !btn.hidden && play && !G.dataset.s) {
+        e.stopImmediatePropagation();
+        btn.click();
+      }
+    }, true);
+    setInterval(() => {
+      try {
+        const lv = play && !G.dataset.s && !fy && route && !X2.flt && !X2.dead && !foot,
+          q = lv ? nearM(15) : null,
+          far = lv ? nearM(44) : null,
+          p = Math.floor(pos / SL);
+        /* yaklaşan yerin modeli önceden hazırlanır, yolda birden belirmez */
+        if (lv && speed >= 0) {
+          const M2 = molas().find((z) => z.i - p > 0 && z.i - p < 150),
+            C2 = akSpots().find((z) => z.i - p > 0 && z.i - p < 150),
+            k = (NF > 0.45 ? "g" : "d") + (M2 ? M2.i : "") + "|" + (C2 ? C2.i : "") + route.start;
+          if ((M2 || C2) && k !== pre) {
+            const a = A3();
+            if (a) {
+              a.frame(5, NF > 0.45);
+              const A1 = !M2 || a.prop("scene", 0, 0, { k: M2.k, o: { t: M2.t } }),
+                B1 = !C2 || a.prop("scene", 0, 0, { k: DSC[C2.c][0], o: DSC[C2.c][1] });
+              if (A1 && B1) pre = k;
+            }
+          }
+        }
+        let tx = "";
+        if (q && speed < MS * 0.28) {
+          tx = Lz("Mola ver", "Take a break");
+          act = () => mola(q);
+        } else if (lv && NF > 0.5 && speed < MS * 0.02 && Math.abs(px) > 0.72 && !n0(p) && !n0(p + 3) && !window.__akCity) {
+          tx = Lz("Kamp kur", "Make camp");
+          act = camp;
+        }
+        btn.hidden = !tx;
+        if (tx && btn.textContent !== tx) btn.textContent = tx;
+        if (far && p < far.i && tol !== route.start + "" + far.i) {
+          tol = route.start + "" + far.i;
+          if (!fr() || fatigue <= 45) toast(far.t + ": " + (far.k === "lokanta" ? YM[far.c][0] : Lz("çay ve ", "tea and ") + YM[far.c][0]));
+        }
+      } catch (e) {}
+    }, 150);
+    akHubX.push((c, U, L1) => {
+      const o = FT[c];
+      L1.push(["ft", Lz("Fotoğraf çek", "Take a photo"), o ? Lz("Deftere " + o.s + " yıldızla girdi", o.s + " stars in the album") : Lz("Bu şehir defterde yok", "Not in your album yet"), "#4f73a6", '<path d="M4 10h6l2-4h8l2 4h6v16H4z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><circle cx="16" cy="17.500" r="5" fill="none" stroke="currentColor" stroke-width="2.4"/>', () => {
+        U.close();
+        foto(c, U);
+      }]);
+      L1.push(["pl", Lz("Yol arkadaşı", "Companion"), fr() ? fr().n + Lz(" yanında", " is with you") : Lz("Yanına birini al", "Take someone along"), "#97456f", '<circle cx="11" cy="11" r="4.500" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="22" cy="12" r="3.500" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M3 27q0-9 8-9t8 9M21 18.500q8-1 8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>', () => pals(() => U.back(c))]);
+    });
+    window.__ak19 = { mola: () => mola(molas()[0]), lok: () => mola(molas()[1]), camp, foto, pals, say, molas };
+  }
 
   let last = 0;
   function loop(t) {
