@@ -23,10 +23,12 @@ Ok tuşları veya WASD sürüş, H korna, U dörtlü, L far, V kamera, X el fren
 
 ## Son sürümde
 
+- Gerçek araç fiziği: her tekerde ayrı yay ve amortisör, Pacejka tipi lastik, motor torku, vites, diferansiyel, ağırlık aktarımı, hava direnci ve yere basma, saniyede 480 adım
+- Ezilen kaporta: gövde 108 kütle ve elastoplastik yaylardan oluşur, darbenin enerjisi kadar ezilir; tampon, far, ayna ve kapı zorlanınca kopar, tamirde düzelir
+- Ayarlar > Sürüş hissi: Yardımlı, Dengeli, Gerçekçi (direksiyon desteği yok)
 - Başlangıç şehrini haritadan seç: tur oradan plaka sırasıyla ilerler, 81'den sonra 01'e döner
 - Beton refüjün arkasında karşı yön: araçlar yalnız görüntü, çarpışma yok
 - Yerleşim düzeni: apartman, yaya ve cami kasabada; köy ve kır ayrı; tabelalar üst üste binmez
-- Fizik: yokuş ve iniş, momentumlu çarpma, refüj ve ağaç çarpması
 - Yol tek yön ve tek şerit: karşıdan araç gelmez, trafik sağda gider, araçlar yolun yönüne bakar
 - Yolda canlı olaylar: sürü geçişi, jandarma kontrolü, yolda kalmış sürücü, plaka avı
 - Yedi bölgenin kendi yolu: viraj, tepe, bitki, tarla, ufuk ve hava bölgeye göre değişir

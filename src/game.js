@@ -2668,23 +2668,7 @@
         }
         if ($("#tg-tow").hidden && speed < MS * 0.05) $("#tg-tow").hidden = false;
       }
-      if (dn) speed -= (MS / (2.2 + rn * 0.9 + sn * 1.4)) * dt;
-      else if (up && fuel > 0 && (keys.up || speed < Math.min(MS * 0.85 * vms(), lim >= 170 ? 1e9 : (lim / 120) * MS))) speed += (MS / 5) * dt * (1.35 - 0.85 * sp);
-      else speed -= (MS / 6) * dt;
-      if ((px < -1.05 || px > 1.05) && !onpad) {
-        if (speed > MS / 4) speed -= (MS / 1.5) * dt;
-        shake = Math.max(shake, 0.15);
-      }
-      {
-        const lv = rev ? MS * 0.16 : lim >= 170 || nitro > 0 ? 1e9 : (lim / 120) * MS;
-        if (speed > lv) speed = Math.max(lv, speed - MS * 0.5 * dt);
-        speed = Math.max(0, Math.min(MS * vms(), speed));
-      }
-      px += dt * akTurn(dt, sp);
-      speed = Math.max(0, speed - Math.min(MS * 0.12, Math.abs(curve(base)) * sp * sp * MS * 0.03) * dt);
-      px -= dt * 2 * sp * sp * curve(base) * (0.16 + rn * 0.08 + sn * 0.1);
-      px = Math.max(-2.2, Math.min(2.2, px));
-      pos += (rev ? -1 : 1) * speed * dt;
+      akPhy(dt);
       if (pos < route.start + SL * 3) {
         pos = route.start + SL * 3;
         if (rev) speed = 0;
@@ -2808,7 +2792,7 @@
         const dz = q.z - pos;
         if (dz > -SL * 0.6 && dz < SL * 0.9 && Math.abs(q.x - px) < 0.28) {
           if (speed > MS * 0.3) startSpin(1);
-          speed *= 0.2;
+          akCrash({ k: "face", dir: 1, x: Math.max(-1.4, Math.min(1.4, (q.x - px) * 6.5)), w: 1.75, y0: 0, y1: 1.15, m: 1150, v: 0, f: 1.7e5 });
           shake = 0.6;
           px += (px >= q.x ? 1 : -1) * 0.06;
           toast("💥 Çarpma!");
@@ -2849,7 +2833,6 @@
         toast("😴 Yoruldın! İstasyonda mola ver");
       }
       if (fatigue < 50) ftW = false;
-      if (fatigue > 85) px += (Math.sin(tt * 0.9) * dt * 0.12 * (fatigue - 85)) / 15;
       if (fatigue >= 100) {
         fatigue = 60;
         speed *= 0.3;
@@ -2862,7 +2845,6 @@
         flatDir = Math.random() < 0.5 ? -1 : 1;
         toast("🛞 Lastik patladı! Tamire git");
       }
-      if (flat) px += dt * 0.1 * Math.min(1, speed / MS) * flatDir;
       for (let k = base - 1; k <= base + 1; k++) {
         const dz = k * SL + SL / 2 - pos;
         if (Math.abs(dz) > SL * 0.9) continue;
@@ -3065,6 +3047,16 @@
     akDisc = null;
   let akBoard = null,
     akSmoke = null;
+  let akPhy = null,
+    akCrash = () => null,
+    akHold = () => null,
+    akFree = () => {},
+    akDent = () => 0,
+    akHp = (l) => 60,
+    akRail = () => 0,
+    akGov = 0,
+    akRear = () => true,
+    akNoDrop = false;
   let akPh = () => 4,
     akPhone = null,
     akShop = null,
@@ -3171,7 +3163,7 @@
   }
   function akYaw(X, big) {
     /* büyük araç 4 derecelik adımlarla döner; trafik yolun yönüne bakar */
-    return big ? Math.max(-4, Math.min(4, Math.round((-AKT1.yaw / 0.13) * 2) / 2)) : Math.max(-5, Math.min(5, Math.round(((X - W / 2) / W) * 7 - AKH / 0.13)));
+    return big ? (Math.abs(AKT1.yaw) > 0.55 ? Math.round(-AKT1.yaw / 0.52) * 4 : Math.max(-4, Math.min(4, Math.round((-AKT1.yaw / 0.13) * 2) / 2))) : Math.max(-5, Math.min(5, Math.round(((X - W / 2) / W) * 7 - AKH / 0.13)));
   }
   function akDv(X, Y, w0, t, col, br, sg, flat3) {
     AKD = false;
@@ -3230,7 +3222,7 @@
       cx.globalCompositeOperation = "lighter";
       if (lit)
         o.tl.forEach((p, k) => {
-          if (!(DL && DL.includes(k ? "lampR" : "lampL"))) G2(p, "255,40,28", w * (br ? 0.3 : 0.16), br ? 0.95 : 0.55);
+          if (!(DL && DL.includes(k ? "lampR" : "lampL") && akRear(k))) G2(p, "255,40,28", w * (br ? 0.3 : 0.16), br ? 0.95 : 0.55);
         });
       if (o.tl && sg && blink) (o.ta || o.tl).forEach((p, k) => (sg === 2 || (k ? sg > 0 : sg < 0)) && G2(p, "255,160,20", w * 0.22, 0.95));
       if (o.lb && EMF) {
@@ -4515,7 +4507,7 @@
         hl2(pw);
         cx.restore();
         /* tekerler yerde kalır, gövde dışa yatar */
-        cx.transform(1, 0, AKT1.roll, 1 + AKT1.pitch, -Math.sin(AKT1.yaw) * pw * 0.5, 0);
+        cx.transform(1, 0, AKT1.roll, 1 + AKT1.pitch, -Math.sin(AKT1.yaw) * pw * 0.5, -(AKT1.hv || 0) * pw * 0.5);
         if (spin) {
           const u = spin.t / spin.d,
             e = 1 - Math.pow(1 - u, 2),
@@ -5524,10 +5516,11 @@
     { id: "drink", n: "🥤 Enerji içeceği", p: 40, f: 45, b: 12, e: "🥤", t: "Enerjin yükseldi" },
     { id: "water", n: "💧 Su", p: 8, f: 5, b: 8, e: "💧", t: "Su içtin" },
   ];
-  function dropPart() {
+  function dropPart(k0) {
     const have = Object.keys(PARTS).filter((k) => !lost.includes(k));
     if (!have.length) return;
-    const k = have[Math.floor(Math.random() * have.length)];
+    if (k0 && !have.includes(k0)) return;
+    const k = k0 || have[Math.floor(Math.random() * have.length)];
     lost.push(k);
     const z = pos + SL * (1.5 + Math.random() * 3);
     deb.push({ k, z, i: Math.floor(z / SL), x: Math.max(-0.9, Math.min(0.9, px + (Math.random() - 0.5) * 0.6)) });
@@ -5632,7 +5625,7 @@
   function hitObj(o) {
     if (o.k === "cone") {
       if (speed > MS * 0.08) {
-        speed *= 0.92;
+        speed *= 0.995;
         shake = 0.35;
       }
       toast("🚧 Koni devrildi");
@@ -6218,14 +6211,14 @@
       cr = crankT > 0,
       on = play && !foot && !fy && fuel > 0 && !muted && (engOn || cr),
       sp = speed / (MS * vms()),
-      gs = Math.min(5, Math.floor(sp * 5) + 1);
+      gs = ZQ.gear;
     if (gs !== gear) {
       gear = gs;
       rpm = Math.max(0.1, rpm - 0.35);
     }
     const thr = (keys.up || auto) && speed < MS * vms() && engOn ? 1 : 0,
-      tgt = cr ? 0.22 + Math.random() * 0.12 : 0.12 + (sp > 0 ? ((sp * 5) % 1) * 0.8 : 0) + thr * 0.08;
-    rpm += (tgt - rpm) * Math.min(1, dt * (cr ? 14 : 6));
+      tgt = cr ? 0.22 + Math.random() * 0.12 : 0.1 + ZQ.rpm * 0.92 + thr * 0.05;
+    rpm += (tgt - rpm) * Math.min(1, dt * (cr ? 14 : 18));
     const f = E.b + rpm * E.r + Math.sin(tt * 37) * 2;
     osc.type = E.w;
     osc.frequency.value = f;
@@ -6921,7 +6914,6 @@
     }
     if (cargo && cargo.fr && dmg > prevDmg) cargo.cond = Math.max(0.3, cargo.cond - (dmg - prevDmg) * 0.012);
     prevDmg = dmg;
-    if (TRL && !foot && speed > MS * 0.7 && Math.abs(st) > 0.6) px += st * dt * 0.12;
     const zone = hs(Math.floor(pos / 260000) + 909) > 0.82 ? 0.85 : 0;
     fgZ += (zone - fgZ) * dt * 0.4;
     const atS = !foot && speed < MS * 0.05 && mod(i0, STN) >= ZS && px > 1.1;
@@ -13951,6 +13943,7 @@
         p0 = px,
         sg = Math.sign(st);
       u0(dt);
+      const aH = akHold();
       try {
         if (!play || foot || G.dataset.s || fy) return;
         const vmax = Math.max(1, MS * vms()),
@@ -14007,7 +14000,7 @@
           const kg = Math.max(0.7, 1.22 - ZQ.gear * 0.1);
           speed = Math.min(vmax, s0 + (speed - s0) * kg);
         }
-        if (X2.man && engOn && ZQ.gear >= 4 && speed < (ZQ.gear - 1) * 0.22 * vmax * 0.25 && keys.up && ZQ.cl <= 0) {
+        if (false && speed < (ZQ.gear - 1) * 0.22 * vmax * 0.25 && keys.up && ZQ.cl <= 0) {
           ZQ.stT = (ZQ.stT || 0) + dt;
           if (ZQ.stT > 1.2) {
             ZQ.stT = 0;
@@ -14067,25 +14060,9 @@
           }
         }
         /* el freni (drift) */
-        if (ZQ.hb && kmh > 15) {
-          speed = Math.max(0, speed - MS * 0.55 * dt);
-          const d = Math.abs(st) > 0.1 ? sg || Math.sign(st) : ZQ.hbD || (ZQ.hbD = Math.random() < 0.5 ? -1 : 1);
-          px += d * dt * (kmh / 120) * 0.75;
-          shake = Math.max(shake, 0.25);
-          zOnce(
-            "hbs",
-            () => {
-              try {
-                screech();
-              } catch (e) {}
-            },
-            0.6,
-          );
-        } else ZQ.hbD = 0;
         /* hız sabitleyici */
         if (ZQ.cr) {
           if (brk || !engOn || fuel <= 0 || kmh < 25) ZQ.cr = 0;
-          else if (!keys.up && speed < ZQ.crV) speed = Math.min(ZQ.crV, speed + MS * 0.18 * dt);
         }
         /* ekonomik sürüş */
         {
@@ -14118,7 +14095,7 @@
           }
         }
         /* hava yastığı + kemersiz hasar */
-        if (dmg - ZQ.dmgP > 10 && kmh > 25) {
+        if (false) {
           ZQ.ab = 1;
           if (!ZQ.belt) dmg = Math.min(100, dmg + 6);
           zOnce("ab", () => zWarn("💨 Hava yastığı açıldı" + (ZQ.belt ? "" : " (kemersiz: ek hasar)")), 4);
@@ -14137,11 +14114,13 @@
         }
         if (ZQ.wD > 0) {
           ZQ.wD -= dt;
-          px += ZQ.wV * dt * 0.22 * Math.min(1.2, kmh / 110);
         }
         /* dorse geri park */
         if (TRL && rev) zOnce("park", () => zWarn("🅿 Dorsulu geri park: yavaş ve ince direksiyon"), 20);
-      } catch (e) {}
+      } catch (e) {
+      } finally {
+        akFree(aH);
+      }
     };
   }
   function Z_cap() {
@@ -15951,7 +15930,7 @@
           }
           if (window.__rm === "o" && !pend) {
             const cap = (MS * 100) / 120;
-            if (speed > cap) speed = cap;
+            akGov = cap;
           }
           if (ST.deliv > n0) {
             if (window.__rm === "o") {
@@ -16267,8 +16246,6 @@
           const kmh = (speed / MS) * 120,
             tn = (V6.tn && V6.tn[vt]) || { br: 0, tr: 0, su: 0 };
           /* ayar parçaları */
-          if (dn && tn.br > 0) speed = Math.max(0, speed - MS * 0.07 * tn.br * dt);
-          if (dn && tn.tr > 0 && (rn > 0.2 || sn > 0.2)) speed = Math.max(0, speed - MS * (rn * 0.5 + sn * 0.8) * 0.2 * tn.tr * dt);
           if (dmg > d0 + 0.3 && tn.su > 0) dmg = d0 + (dmg - d0) * (1 - 0.07 * tn.su);
           if (free()) return;
           /* kasko */
@@ -17754,7 +17731,7 @@
           const sp = Math.min(1.2, speed / MS),
             base = Math.floor(pos / SL),
             cv = curve(base);
-          if (s > 0) {
+          if (false) {
             const tr = ((X2.v66 && X2.v66.tn && X2.v66.tn[vt]) || {}).tr || 0;
             /* yol tutuşu: ıslak/karlı zeminde düşük, lastik tuning ile yüksek */
             const grip = Math.max(0.3, (1 - 0.4 * rn - 0.5 * sn) * (1 + 0.07 * tr)),
@@ -19338,23 +19315,6 @@
           const sp = Math.min(1.3, speed / MS),
             vmax = MS * vms() * (rev ? 0.16 : 1),
             steer = (keys.l ? 1 : 0) + (keys.r ? 1 : 0) + Math.abs(whS) + (tiltOn ? Math.abs(tilt) : 0);
-          /* tork: kalkış diri, üst viteste yumuşar */
-          if (speed > s0 && !rev && keys.up !== 0) {
-            const cls = VT[vt].cls,
-              k = (cls === 1 ? 1.5 : cls === 2 ? 1.6 : vt === "sport" || vt === "cabrio" ? 2.2 : 1.8) * (1 - 0.35 * Math.min(1, speed / Math.max(1, vmax)));
-            speed = Math.min(vmax, s0 + (speed - s0) * Math.max(1, k));
-          }
-          /* fren: ilk basışta tok */
-          if (keys.dn && speed < s0 && speed > 0) speed = Math.max(0, s0 - (s0 - speed) * 1.35);
-          /* şerit desteği: el direksiyonda değilken araç şeridini tutar */
-          if (steer < 0.05 && Math.abs(p0x) < 1.05 && !flat && !ZQ.hb && dmg <= d0 + 0.5) {
-            const tz = akTz(Math.floor(pos / SL)) === 2;
-            /* kavşak dönüşünde destek yok: direksiyonu sen çevirirsin */
-            if (!tz) px = p0x + (px - p0x) * (X2.drv === 2 ? 0.6 : X2.drv ? 0.3 : 0.1);
-            const ln = Math.abs(p0x) < 0.3 ? 0 : p0x;
-            if (sp > 0.1 && !tz) px += (ln - px) * Math.min(1, dt * (X2.drv === 2 ? 0.4 : 0.8));
-          }
-          
           /* sollama serisi + kıl payı geçiş */
           CB2.t -= dt;
           CB2.pop -= dt;
@@ -19573,7 +19533,7 @@
           Lz("Sürüş", "Driving"),
           [
             [Lz("Zorluk", "Difficulty"), { get: () => String(X2.dif), set: (v) => fire($("#tg-dif"), v), opts: [["0", Lz("Kolay", "Easy")], ["1", "Normal"], ["2", Lz("Zor", "Hard")]] }],
-            [Lz("Sürüş hissi", "Handling"), { ...X("drv", 1), opts: [["0", "Arcade"], ["1", Lz("Dengeli", "Balanced")], ["2", Lz("Gerçekçi", "Realistic")]] }],
+            [Lz("Sürüş hissi", "Handling"), { ...X("drv", 1), opts: [["0", Lz("Yardımlı", "Assisted")], ["1", Lz("Dengeli", "Balanced")], ["2", Lz("Gerçekçi", "Realistic")]] }],
             [Lz("Vites", "Gearbox"), fromEl(F(/Vites|Gearbox|Gear/), [["0", Lz("Otomatik", "Automatic")], ["1", Lz("Manuel", "Manual")]])],
             [Lz("Trafik", "Traffic"), { ...X("traf", 0), opts: [["0", "Normal"], ["1", Lz("Az", "Light")], ["2", Lz("Boş yol", "Empty")]] }],
           ],
@@ -21212,17 +21172,17 @@
     let key = "",
       str = "";
     akMod = () => {
-      const k = [MD.w, MD.r, MD.b, MD.s, MD.k, MD.t, MD.h, MD.f, MD.e, X2.pl, lost].join();
+      const k = [MD.w, MD.r, MD.b, MD.s, MD.k, MD.t, MD.h, MD.f, MD.e, X2.pl, lost, vt, own[vt] && own[vt].df ? own[vt].dv | 0 : -1].join();
       if (k !== key) {
         key = k;
-        str = JSON.stringify({ w: MD.w | 0, r: MD.r | 0, b: MD.b | 0, s: MD.s | 0, k: MD.k | 0, t: MD.t | 0, h: MD.h | 0, f: MD.f ? 0 : 1, e: MD.e | 0, p: X2.pl || "34 QS 124", x: lost.join() });
+        str = JSON.stringify({ w: MD.w | 0, r: MD.r | 0, b: MD.b | 0, s: MD.s | 0, k: MD.k | 0, t: MD.t | 0, h: MD.h | 0, f: MD.f ? 0 : 1, e: MD.e | 0, d: akDent(), p: X2.pl || "34 QS 124", x: lost.join() });
       }
       return str;
     };
     akNeon = () => (MD.n ? P[3][2][MD.n][2] : "");
     const HP0 = [60, 75, 92, 110, 135, 165],
       up = [
-        [["Motor gücü", "Engine power"], () => own[vt].u, 0, (l) => HP0[l] + Lz(" beygir", " hp")],
+        [["Motor gücü", "Engine power"], () => own[vt].u, 0, (l) => akHp(l) + Lz(" beygir", " hp")],
         [["Yakıt deposu", "Fuel tank"], () => own[vt].u, 1, () => vtank(vt) + " L"],
         [["Ekonomik yakıt", "Fuel economy"], () => own[vt].u, 2, (l) => "−%" + l * 7],
         [["Frenler", "Brakes"], tn, "br", (l) => l + "/5"],
@@ -21529,7 +21489,6 @@
         const has = akFlt;
         if (X2.dead) {
           engOn = false;
-          speed = Math.max(0, speed - MS * 0.6 * dt);
         }
         /* dörtlüler yanıyorsa arkadan gelen yavaşlar ve şerit değiştirir */
         if (hazard && speed < MS * 0.35)
@@ -21538,10 +21497,7 @@
               c.v = Math.max(speed, c.v - MS * 0.5 * dt);
               if (pos - c.z < SL * 12) c.x += (c.x < 0.5 ? 0.12 : -0.12) * dt * (Math.abs(c.x - 0.54) < 0.2 ? 1 : 0.4);
             }
-        if (has("brake") && keys.dn && speed < v0) speed = v0 - (v0 - speed) * 0.45;
         const cap = has("rad") ? 70 : has("gear") ? 85 : 0;
-        if (cap && speed > (cap / 120) * MS) speed = Math.max((cap / 120) * MS, Math.min(speed, v0) - MS * 0.18 * dt);
-        if (has("steer")) px += dt * 0.055 * Math.min(1, speed / MS);
         /* şehir içi hız kontrolü */
         const kmh = (speed / MS) * 120;
         camT -= dt;
@@ -21869,7 +21825,7 @@
         if (!play || foot || fy || G.dataset.s || !(dt > 0)) return;
         if (lost.includes("bumper") && dmg > dm0 + 1) dmg = Math.min(100, dmg + (dmg - dm0) * 0.4);
         const n = Math.floor(dmg / 20);
-        if (n > thr && dmg < 100 && lost.length < 5) {
+        if (false) {
           dropPart();
           if (window.__sfx) window.__sfx.sfx("impact", 0.8, 1.15);
         }
@@ -21878,7 +21834,6 @@
         if (!lost.length) return;
         if (lost.includes("lampL") && lost.includes("lampR")) lightsOn = false;
         const cap = (95 / 120) * MS;
-        if (speed > cap) speed = Math.max(cap, speed - MS * 0.35 * dt);
         /* eksik parçayla uzun süre gidilirse ceza */
         const d = (pos - p0) / UPK;
         if (d > 0 && d < 1 && window.__rm !== "o" && !X2.free) fine += d;
@@ -22096,30 +22051,25 @@
         if (o.k === "animal") {
           const A = AD[o.v];
           dead.set(o.q, { x: o.x, d: o.d });
-          dmg = Math.min(100, dmg + A[2] * Math.min(1.35, 0.35 + v));
-          speed *= A[2] > 30 ? 0.25 : 0.5;
+          /* inek, koyun, köpek, geyik, keçi: kütle ve boy */
+          akCrash({ k: "face", dir: 1, x: Math.max(-0.6, Math.min(0.6, (o.x - px) * 6.5)), w: [1.5, 0.9, 0.7, 1.1, 0.9][o.v] || 1, y0: [0.45, 0.1, 0, 0.45, 0.1][o.v] || 0, y1: [1.6, 0.95, 0.6, 1.6, 0.95][o.v] || 1, m: [450, 60, 25, 95, 50][o.v] || 60, v: 0, f: 14e3 });
           shake = 1.4;
-          if (v > 0.35 && A[2] > 20) dropPart();
-          if (v > 0.55 && A[2] > 30) startSpin(1);
           thump();
           toast("💥 " + Lz(A[0] + " çarptın, araba ağır hasarlı", "You hit " + A[1] + ", heavy damage"));
         } else if (o.k === "drum") {
-          speed *= 0.85;
+          akCrash({ k: "face", dir: 1, x: Math.max(-0.6, Math.min(0.6, (o.x - px) * 6.5)), w: 0.7, y0: 0, y1: 1, m: 14, v: 0, f: 5e3 });
           shake = 0.5;
-          dmg = Math.min(100, dmg + 2 * v);
           toast(Lz("Uyarı varili devrildi", "Warning drum knocked over"));
         } else if (o.k === "barr") {
-          speed *= 0.45;
+          akCrash({ k: "face", dir: 1, x: Math.max(-0.6, Math.min(0.6, (o.x - px) * 6.5)), w: 1.7, y0: 0.1, y1: 1.1, m: 55, v: 0, f: 12e3 });
           shake = 1;
-          dmg = Math.min(100, dmg + 12 * v);
           thump();
           toast(Lz("Yol barajına çarptın", "You hit the road barrier"));
         } else if (o.k === "jers") {
           const d = px >= o.x ? 1 : -1;
+          akCrash({ k: "face", dir: 1, x: Math.max(-0.75, Math.min(0.75, (o.x - px) * 6.5)), w: 0.75, y0: 0, y1: 0.9, m: 1500, v: 0, f: 6e5 });
           px = o.x + d * 0.13;
-          speed *= 0.8;
           shake = 0.8;
-          dmg = Math.min(100, dmg + 6 * v);
           thump();
           if (window.__sfx) window.__sfx.sfx("skid", 0.4, 0.8);
         } else h0(o);
@@ -22127,7 +22077,7 @@
     }
 
     /* çelik oto korkuluk: virajların dışında ve bazı düz bölümlerde */
-    const rail = (i) => {
+    const rail = (akRail = (i) => {
       if (akNear(i) || fy || !route || i < route.start / SL + 240 || window.__akCity || akTown(i)) return 0;
       for (let k = -3; k <= 3; k++) if (mod(i + k - 700, 1500) === 0) return 0;
       const st1 = mod(i - ZS, STN);
@@ -22135,7 +22085,7 @@
       const c = curve(i);
       if (Math.abs(c) > 1.1) return c > 0 ? 0 : 1;
       return hs(Math.floor(i / 90) + 71) > 0.72 ? 1 : 0;
-    };
+    });
     {
       const x0 = x3Seg;
       x3Seg = function (i, a, Yg, w) {
@@ -22180,20 +22130,6 @@
         if (!play || fy || G.dataset.s || !(dt > 0)) return;
         const i = Math.floor(pos / SL),
           sd = rail(i);
-        /* korkuluğa sürtünme */
-        if (!foot && sd && px * sd > 1.06) {
-          px = 1.06 * sd;
-          if (speed > MS * 0.08) {
-            speed = Math.max(MS * 0.08, speed - MS * 0.55 * dt);
-            dmg = Math.min(99, dmg + dt * 5 * (speed / MS));
-            shake = Math.max(shake, 0.35);
-            akEmit("spark", W / 2 + sd * W * 0.09, H * 0.86, W * 0.1, 1);
-            if (tt - lastS > 0.5) {
-              lastS = tt;
-              if (window.__sfx) window.__sfx.sfx("impact", 0.45, 1.2);
-            }
-          }
-        }
         /* korna hayvanı kaçırır, uzakta kalan kayıtlar silinir */
         if (keys.hn && !foot && !akFlt("horn"))
           for (let q = i; q < i + 30; q++) {
@@ -23794,92 +23730,6 @@
       cx.fillStyle = "#1c2125";
       cx.fillRect(X - 0.05 * w, Y - 0.625 * w, 0.1 * w, 0.03 * w);
     };
-  }
-
-  /* ===== v89: gerçekçi dönüş: yönelme, savrulma, gövde yatması, sürüş sırasında bakış ===== */
-  {
-    const LAT = 6.5; /* yol yarı genişliği, metre */
-    let hd = 0,
-      hv = 0,
-      yv = 0,
-      sq = 0,
-      p1 = 0,
-      s1 = 0;
-    /* direksiyon -> burun açısı -> yanal hız. Burun önce döner, araba arkasından gelir. */
-    akTurn = (dt, sp) => {
-      const v = Math.max(0, sp) * 33.3,
-        cls = VT[vt].cls,
-        gr = ZQ.grip == null ? 1 : ZQ.grip,
-        off = px < -1.06 || px > 1.06,
-        mu = (off ? 4.2 : 8.2) * gr * (vt === "canavar" ? 1.12 : vt === "emektar" ? 0.92 : 1),
-        /* yavaşken teker açısı, hızlıyken tutunma sınırlar */
-        mx = v < 0.3 ? 0 : Math.min(0.5, (1.9 + v * 0.085 + (cls === 1 ? -0.6 : 0)) / Math.max(v, 3.2)) * (0.55 + 0.45 * gr),
-        tg = st * mx * (rev ? -1 : 1),
-        /* yay-sönüm: ağır araba geç cevap verir, bırakınca hafif salınıp düzelir */
-        w0 = (cls === 1 ? 3.4 : vt === "canavar" ? 7.4 : vt === "tosba" ? 6.4 : 5.6) * (0.7 + 0.3 * gr) * (0.55 + 0.45 * Math.min(1, v / 9)),
-        z = 0.74;
-      let ac = w0 * w0 * (tg - hd) - 2 * z * w0 * hv;
-      const lim1 = mu / Math.max(4, v);
-      ac = Math.max(-lim1 * 5, Math.min(lim1 * 5, ac));
-      hv += ac * dt;
-      hd += hv * dt;
-      if (v < 0.3) {
-        hd *= Math.max(0, 1 - dt * 6);
-        hv = 0;
-      }
-      /* viraj: tutunma aşılınca araba dışarı kayar, hız kaybeder, lastik bağırır */
-      const c = curve(Math.floor(pos / SL)),
-        lat = c * sp * sp * 3.3 + (hv * v) / 1.6,
-        ex = Math.max(0, Math.abs(c * sp * sp * 3.3) - mu * 0.86);
-      if (ex > 0) {
-        px -= Math.sign(c) * Math.min(0.34, ex * 0.075) * dt;
-        speed = Math.max(0, speed - speed * Math.min(0.2, ex * 0.035) * dt);
-      }
-      AKT1.lat += (lat - AKT1.lat) * Math.min(1, dt * 7);
-      AKT1.slip = Math.max(ex * 0.3, Math.max(0, Math.abs(AKT1.lat) - mu * 0.82) * 0.22, ZQ.hb && v > 5 ? 1 : 0);
-      sq -= dt;
-      if (AKT1.slip > 0.35 && v > 9 && sq <= 0 && rn < 0.5 && sn < 0.3) {
-        sq = 0.75;
-        if (window.__sfx) window.__sfx.sfx("skid", Math.min(0.42, 0.12 + AKT1.slip * 0.2), 0.86 + Math.min(0.25, v / 160));
-      }
-      return (Math.sin(hd) * v) / LAT;
-    };
-    {
-      const u0 = update;
-      update = function (dt) {
-        u0(dt);
-        if (dt <= 0) return;
-        const A = AKT1,
-          sp = Math.min(1.3, speed / MS),
-          v = sp * 33.3;
-        if (foot || fy) {
-          A.yaw = A.roll = A.pitch = A.cam = hd = hv = 0;
-          p1 = px;
-          s1 = speed;
-          return;
-        }
-        /* görünen burun açısı: gerçek yanal hareket + viraj + el freni savrulması */
-        const lv = ((px - p1) / dt) * LAT,
-          mv = v > 1.5 ? Math.atan2(Math.max(-9, Math.min(9, lv)), Math.max(v, 7)) : 0,
-          c = curve(Math.floor(pos / SL) + 5),
-          dr = ZQ.hb && v > 5 ? (Math.abs(st) > 0.1 ? Math.sign(st) : ZQ.hbD || 0) * 0.42 * Math.min(1, v / 18) : 0,
-          sl = -Math.sign(c) * -1 * Math.min(0.1, A.slip * 0.05),
-          ty = Math.max(-0.62, Math.min(0.62, hd * 0.75 + mv * 0.35 + c * 0.03 * Math.min(1, sp * 2.2) + dr + sl));
-        const k = 34;
-        yv += (k * (ty - A.yaw) - 2 * 0.8 * Math.sqrt(k) * yv) * dt;
-        A.yaw += yv * dt;
-        /* gövde: dönüşte dışa yatar, frende burnunu eğer, gazda kaldırır */
-        const soft = (vt === "canavar" ? 0.55 : vt === "tosba" ? 0.9 : 1.15) * (VT[vt].cls === 1 ? 1.3 : 1),
-          rt = Math.max(-0.1, Math.min(0.1, A.lat * 0.0085 * soft)),
-          ax = (speed - s1) / dt / MS;
-        A.rv += (62 * (rt - A.roll) - 2 * 0.38 * 7.9 * A.rv) * dt;
-        A.roll += A.rv * dt;
-        A.pitch += (Math.max(-0.03, Math.min(0.03, -ax * 0.055 * soft)) - A.pitch) * Math.min(1, dt * 6);
-        A.cam += ((camMode === 1 ? 1 : 0.42) * (hd * 0.8 + dr * 0.35 + mv * 0.2) - A.cam) * Math.min(1, dt * (camMode === 1 ? 9 : 4.5));
-        p1 = px;
-        s1 = speed;
-      };
-    }
   }
 
   /* il sınırları: turkey-map-react (MIT, Erdi Gökçe) */
@@ -27098,43 +26948,7 @@
       };
     }
 
-    /* ---------- fizik ---------- */
-    const mass = (t) => ({ truck: 9, bus: 10, garbage: 9, tanker: 10, minibus: 2.4, pickup: 1.8 })[t] || 1.1;
-    {
-      /* arkadan çarpma: momentum paylaşılır, hafif dokunuş aracı hurdaya çevirmez */
-      const c0 = carHit;
-      carHit = function (c) {
-        if (c.chase || c.rb || c.wreck || c.z < pos) return c0(c);
-        const s0 = speed,
-          v1 = Math.max(0, c.v),
-          dv = s0 - v1;
-        if (dv <= 0) return;
-        const m1 = mass(vt),
-          m2 = mass(c.t),
-          vc = (m1 * s0 + m2 * v1) / (m1 + m2),
-          e = 0.18;
-        if (dv < MS * 0.2) {
-          c.v = vc + (e * m1 * dv) / (m1 + m2) + MS * 0.015;
-          speed = Math.max(0, vc - (e * m2 * dv) / (m1 + m2));
-          c.z = Math.max(c.z, pos + SL * 0.95);
-          c.bt = 0.8;
-          shake = Math.max(shake, 0.35);
-          dmg = Math.min(100, dmg + (dv / MS) * 14);
-          S("impact", 0.35, 1.3);
-          if (tt - (c.tk || -9) > 3) {
-            c.tk = tt;
-            toast(Lz("Öndeki araca dokundun", "You bumped the car ahead"));
-          }
-          return;
-        }
-        c0(c);
-        c.v = vc + (e * m1 * dv) / (m1 + m2);
-        speed = Math.max(0, vc - (e * m2 * dv) / (m1 + m2)) * 0.9;
-        c.z = Math.max(c.z, pos + SL * 0.95);
-      };
-    }
-    let ls = 0,
-      lh = 0;
+    let lh = 0;
     const u0 = update;
     update = function (dt) {
       const px0 = px;
@@ -27153,27 +26967,6 @@
         }
       if (!play || fy || G.dataset.s || foot || !(dt > 0) || dt > 0.2) return;
       const v = speed / MS;
-      /* yerçekimi: iniş hızlandırır, çıkış yavaşlatır */
-      if (v > 0.03 && !rev) {
-        const sl = (Y(i + 3) - Y(i)) / (3 * SL),
-          g = Math.max(-0.16, Math.min(0.16, sl));
-        if (!(ZQ.cr && Math.abs(g) < 0.12)) speed = Math.max(MS * 0.03, Math.min(MS * vms(), speed - g * 9.81 * (g > 0 && keys.up ? 0.45 : 0.8) * (MS / 33.3) * dt));
-      }
-      /* beton refüj: sürtünce hız ve boya gider, dik vurunca seker */
-      if (px < -0.98 && akGap(i) !== 2 && !akX(i)) {
-        const hit = Math.max(0, (px0 - px) / dt);
-        px = -0.98;
-        if (v > 0.06) {
-          speed = Math.max(Math.min(speed, MS * 0.22), speed - MS * (0.12 + Math.min(0.5, hit * 0.35)) * dt);
-          dmg = Math.min(99, dmg + dt * 4 * v);
-          shake = Math.max(shake, 0.3);
-          akEmit("spark", W / 2 - W * 0.09, H * 0.86, W * 0.1, 1);
-          if (tt - ls > 0.5) {
-            ls = tt;
-            S("impact", 0.4, 1.25);
-          }
-        }
-      }
       /* yoldan çıkınca ağaç ve ev gerçekten durdurur */
       if (px > 1.12 && v > 0.05 && tt - lh > 1.2)
         for (let k = i - 1; k <= i + 1; k++) {
@@ -27186,13 +26979,9 @@
           const X = 1.4 + hs(k + 1) * 1.3 + (ev ? 0.35 : 0);
           if (Math.abs(X - px) > (ev ? 0.5 : 0.17)) continue;
           lh = tt;
-          dmg = Math.min(100, dmg + 10 + 45 * v * v);
-          shake = 1.3;
-          speed = 0;
-          pos -= SL * 0.7;
+          /* ev düz duvar, ağaç direk gibi ezer; ikisi de yerinden oynamaz */
+          akCrash(ev ? { k: "face", dir: 1, x: 0, w: 9, y0: 0, y1: 4 } : { k: "pole", dir: 1, x: Math.max(-0.7, Math.min(0.7, (X - px) * 6.5)), R: 0.36 });
           px = Math.max(1.0, px - 0.22);
-          S("impact", 0.9);
-          if (v > 0.45) S("glass", 0.5);
           burst(16 + v * 20);
           toast(ev ? Lz("Eve çarptın", "You hit a house") : b === 4 ? Lz("Kayaya çarptın", "You hit a rock") : Lz("Ağaca çarptın", "You hit a tree"));
           break;
@@ -27357,6 +27146,1173 @@
       } catch (e) {}
     }, 250);
   }
+  /* ===== v99a: araç fiziği çekirdeği (SI birimleri). Oyundan bağımsızdır, tek başına test edilir =====
+     Eksenler: x ileri, y sağa, sapma sağa artı. Teker sırası: ön sol, ön sağ, arka sol, arka sağ. */
+  const AKV = (() => {
+    const G0 = 9.81,
+      MFC = 1.4,
+      MFB = Math.tan(Math.PI / 2 / MFC),
+      mf = (s) => Math.sin(MFC * Math.atan(MFB * s)), /* Pacejka: tepe s=1'de, sonra kayma bölgesinde düşer */
+      cl = (v, a, b) => (v < a ? a : v > b ? b : v),
+      sg = (v) => (v < 0 ? -1 : 1);
+    const GR = [3.7, 2.15, 1.45, 1.03, 0.82],
+      RVG = 3.5;
+    const make = (o) => {
+      const P = Object.assign({ m: 900, wb: 2.45, tw: 1.4, wf: 0.54, h: 0.54, R: 0.3, hp: 60, rl: 5700, fd: 4.0, rwd: 1, lsd: 0, cda: 0.88, clf: 0.02, clr: 0.02, as: 3.4, fs: 1.35, zt: 0.32, arb: 9000, mu: 0.95, Iw: 0.9, Ie: 0.14, bf: 0.68, bk: 1 }, o);
+      P.a = P.wb * (1 - P.wf);
+      P.b = P.wb * P.wf;
+      P.Ix = P.m * 0.36;
+      P.Iy = P.m * 1.35;
+      P.Iz = P.m * 1.5;
+      P.X = [P.a, P.a, -P.b, -P.b];
+      P.Yw = [-P.tw / 2, P.tw / 2, -P.tw / 2, P.tw / 2];
+      const w2 = Math.pow(2 * Math.PI * P.fs, 2);
+      P.N = [0, 1, 2, 3].map((i) => (P.m * G0 * (i < 2 ? P.wf : 1 - P.wf)) / 2);
+      P.k = P.N.map((n) => (n / G0) * w2);
+      P.c = P.N.map((n) => 2 * P.zt * (n / G0) * 2 * Math.PI * P.fs);
+      P.Tp = (P.hp * 745.7) / 544.5 / 0.72;
+      return P;
+    };
+    const fresh = () => ({ vx: 0, vy: 0, r: 0, psi: 0, d: 0, ds: 0, dd: 0, z: 0, zv: 0, th: 0, tv: 0, ph: 0, pv: 0, w: [0, 0, 0, 0], ux: [0, 0, 0, 0], uy: [0, 0, 0, 0], Fz: [0, 0, 0, 0], sl: [0, 0, 0, 0], ab: [1, 1, 1, 1], hr: [0, 0, 0, 0], we: 90, thr: 0, gear: 1, shT: 0, clu: 0, ax: 0, ay: 0, Tc: 0, dl: 0, stall: 0 });
+    /* motorun tam gaz tork eğrisi (Nm), n: rad/s */
+    const torque = (P, n) => {
+      const q = (n * 9.549 - 3000) / 2200;
+      return P.Tp * Math.max(0.25, 1 - 0.28 * q * q) * cl((n - 40) / 45, 0, 1);
+    };
+    /* tek fizik adımı. E: yol ve sürücü girdileri */
+    const step = (P, S, E, dt) => {
+      const cp = Math.cos(S.psi),
+        sp = Math.sin(S.psi),
+        v2 = S.vx * S.vx + S.vy * S.vy,
+        q = 0.6 * v2,
+        ge = Math.max(0, G0 * Math.cos(E.slope) + S.ds * S.ds * E.kv);
+      /* --- süspansiyon: her tekerde yola ışın, yay + amortisör + viraj demiri --- */
+      const Fs = [0, 0, 0, 0],
+        cm = [0, 0, 0, 0];
+      for (let i = 0; i < 4; i++) cm[i] = E.hr[i] - (S.z + S.th * P.X[i] + S.ph * P.Yw[i]);
+      let sF = 0,
+        mP = 0,
+        mR = 0;
+      for (let i = 0; i < 4; i++) {
+        const vc = (E.hr[i] - S.hr[i]) / dt - (S.zv + S.tv * P.X[i] + S.pv * P.Yw[i]);
+        let f = P.N[i] + P.k[i] * cm[i] + P.c[i] * cl(vc, -3, 3) * (vc > 0 ? 0.75 : 1.25) + (i < 2 ? P.arb : P.arb * 0.55) * (cm[i] - cm[i ^ 1]);
+        if (cm[i] > 0.075) f += P.k[i] * 9 * (cm[i] - 0.075);
+        if (cm[i] < -0.12) f = 0;
+        f = f > 0 ? f : 0;
+        Fs[i] = f;
+        S.hr[i] = E.hr[i];
+        sF += f;
+        mP += f * P.X[i];
+        mR += f * P.Yw[i];
+      }
+      /* --- aktarma: motor, debriyaj, vites, diferansiyel --- */
+      const dr = P.rwd ? 2 : 0,
+        g = S.gear,
+        N = (g < 0 ? -RVG : GR[g - 1]) * P.fd,
+        wd = (S.w[dr] + S.w[dr + 1]) / 2,
+        on = E.on ? 1 : 0;
+      S.thr += cl(E.thr - S.thr, -dt * 7, dt * (E.tr || 4.5));
+      let te = 0;
+      const fr = 9 + 0.032 * S.we;
+      if (on) {
+        const idle = cl((92 - S.we) * 0.09, 0, 1),
+          cut = S.we * 9.549 > (E.rl || P.rl) ? 0 : 1,
+          sh = S.shT > 0 && !E.man ? 0 : 1;
+        te = torque(P, Math.max(S.we, 70)) * Math.max(S.thr * sh * cut, idle) * E.pw - fr;
+      } else te = -fr * 2 * (S.we > 0 ? 1 : 0);
+      if (S.shT > 0) S.shT -= dt;
+      const wg = wd * N;
+      let clu;
+      if (S.shT > 0) clu = 0;
+      else if (E.man) clu = Math.max(cl((S.we - 78) / 95, 0, 1), Math.abs(wg) > 95 ? 1 : 0);
+      else clu = Math.max(cl((S.we - 100) / 125, 0, 1), wg > 105 ? 1 : 0);
+      if (!on && Math.abs(wg) < 60) clu = 0;
+      if (E.dn && wg < 95) clu = 0;
+      S.clu += cl(clu - S.clu, -dt * 14, dt * 7);
+      const Ig = (2 * P.Iw) / (N * N) + 0.002;
+      let tc = (S.we - wg) / (1 / 70 + dt * (1 / P.Ie + 1 / Ig));
+      const cap = P.Tp * 2.1 * S.clu;
+      tc = cl(tc, -cap, cap);
+      S.Tc = tc;
+      S.we = Math.max(0, S.we + ((te - tc) / P.Ie) * dt);
+      const ta = tc * N * (tc * N * wd > 0 ? 0.91 : 1),
+        /* kilitli diferansiyel hızlı dönen tekerden yavaşa tork aktarır, açık olan eşit böler */
+        bias = cl((S.w[dr] - S.w[dr + 1]) * 60, -1, 1) * (12 + P.lsd * (40 + Math.abs(ta) * 0.35));
+      /* --- lastikler --- */
+      let Fx = 0,
+        Fy = 0,
+        Mz = 0;
+      const cd = Math.cos(S.dl),
+        sd = Math.sin(S.dl);
+      for (let i = 0; i < 4; i++) {
+        const fnt = i < 2,
+          vX = S.vx - S.r * P.Yw[i],
+          vY = S.vy + S.r * P.X[i],
+          c1 = fnt ? cd : 1,
+          s1 = fnt ? sd : 0,
+          vl = vX * c1 + vY * s1,
+          vt = -vX * s1 + vY * c1,
+          Fz = Fs[i],
+          mu = P.mu * E.mu[i] * cl(1.08 - 0.08 * (Fz / P.N[i]), 0.78, 1.06),
+          sx = S.w[i] * P.R - vl,
+          sy = -vt,
+          kp = 0.11,
+          ap = 0.14 + (1 - E.mu[i]) * 0.05,
+          rx = 0.3;
+        /* temas yüzeyi gevşeme boyu kadar esner: dururken de tutar, titremez */
+        const den = 1 + (Math.abs(vl) * dt) / rx;
+        S.ux[i] = (S.ux[i] + sx * dt) / den;
+        S.uy[i] = (S.uy[i] + sy * dt) / den;
+        let a = S.ux[i] / rx / kp,
+          b = S.uy[i] / rx / ap,
+          s = Math.hypot(a, b);
+        if (s > 4) {
+          S.ux[i] *= 4 / s;
+          S.uy[i] *= 4 / s;
+          a *= 4 / s;
+          b *= 4 / s;
+          s = 4;
+        }
+        const F = s > 1e-6 ? (mu * Fz * mf(s)) / s : 0,
+          lo = s < 1 ? cl(1 - Math.abs(vl) / 4, 0, 1) * 420 : 0,
+          fx = F * a + cl(lo * sx, -mu * Fz * 0.3, mu * Fz * 0.3),
+          fy = F * b + cl(lo * sy, -mu * Fz * 0.3, mu * Fz * 0.3);
+        S.Fz[i] = Fz;
+        S.sl[i] = Fz > 0 ? s : 0;
+        /* teker dönüşü: tahrik, yol kuvveti, yuvarlanma direnci, fren */
+        let T = -fx * P.R - cl(S.w[i] * 8, -1, 1) * Fz * E.cr[i] * P.R;
+        if (i >= dr && i < dr + 2) T += ta / 2 + (i === dr ? -bias : bias);
+        let w = S.w[i] + (T / P.Iw) * dt,
+          tb = E.brk * P.bk * P.m * G0 * 1.12 * P.R * (fnt ? P.bf : 1 - P.bf) * 0.5;
+        if (E.abs && tb > 0 && Math.abs(vl) > 2.5) {
+          S.ab[i] = cl(S.ab[i] + (a * sg(vl) < -0.95 ? -16 : 7) * dt, 0.12, 1);
+          tb *= S.ab[i];
+        } else S.ab[i] = 1;
+        if (!fnt && E.hb) tb += P.m * G0 * 0.55 * P.R;
+        const dw = (tb / P.Iw) * dt;
+        w = Math.abs(w) <= dw ? 0 : w - sg(w) * dw;
+        S.w[i] = w;
+        const X = fx * c1 - fy * s1,
+          Yf = fx * s1 + fy * c1;
+        Fx += X;
+        Fy += Yf;
+        Mz += P.X[i] * Yf - P.Yw[i] * X;
+      }
+      /* --- hava: sürükleme, yere basma, yan rüzgâr --- */
+      const va = Math.sqrt(v2),
+        dg = 0.6 * P.cda * E.cd * va,
+        fl = q * P.clf,
+        rlf = q * P.clr,
+        sw = 0.6 * P.as * E.wind * Math.max(4, va) * 1.1;
+      const FX = Fx - dg * S.vx - P.m * G0 * Math.sin(E.slope) * cp,
+        FY = Fy - dg * S.vy + P.m * G0 * Math.sin(E.slope) * sp + sw;
+      S.ax = FX / P.m;
+      S.ay = FY / P.m;
+      const vx = S.vx + (FX / P.m + S.vy * S.r) * dt,
+        vy = S.vy + (FY / P.m - S.vx * S.r) * dt;
+      S.vx = vx;
+      S.vy = vy;
+      S.r += ((Mz + sw * 0.18) / P.Iz) * dt;
+      /* --- gövde: yaylanma, dalma/kalkma, yatma. Yük aktarımı buradan kendiliğinden çıkar --- */
+      S.zv += ((sF - fl - rlf) / P.m - ge) * dt;
+      S.tv += ((mP + P.h * Fx - fl * P.a + rlf * P.b) / P.Iy) * dt;
+      S.pv += ((mR + P.h * Fy) / P.Ix) * dt;
+      S.z = cl(S.z + S.zv * dt, -0.25, 0.6);
+      S.th = cl(S.th + S.tv * dt, -0.3, 0.3);
+      S.ph = cl(S.ph + S.pv * dt, -0.4, 0.4);
+      /* --- yola göre konum --- */
+      S.ds = (S.vx * Math.cos(S.psi) - S.vy * Math.sin(S.psi)) / Math.max(0.4, 1 - S.d * E.kap);
+      S.dd = S.vx * Math.sin(S.psi) + S.vy * Math.cos(S.psi);
+      S.d += S.dd * dt;
+      S.psi += (S.r - E.kap * S.ds) * dt;
+      if (S.psi > Math.PI) S.psi -= 2 * Math.PI;
+      if (S.psi < -Math.PI) S.psi += 2 * Math.PI;
+      return S.ds * dt;
+    };
+    /* katı duvara temas: burun ya da arka köşeden itme + sürtünme (Coulomb) */
+    const wall = (P, S, side, e, mu) => {
+      const arm = S.psi * side > 0 ? P.a + 0.75 : -(P.b + 0.75),
+        c = Math.cos(S.psi),
+        n = (S.dd + S.r * arm * c) * side;
+      if (n <= 0) return 0;
+      const J = (n * (1 + e)) / (1 / P.m + (arm * arm) / P.Iz),
+        jf = Math.min(mu * J, P.m * Math.abs(S.ds)) * sg(S.ds),
+        /* yol ekseninden araca çevir */
+        Jd = -J * side,
+        Js = -jf;
+      S.vx += (Js * c + Jd * Math.sin(S.psi)) / P.m;
+      S.vy += (-Js * Math.sin(S.psi) + Jd * c) / P.m;
+      S.r += (Jd * arm * c) / P.Iz;
+      return n;
+    };
+
+    /* ===== yumuşak gövde: 108 kütle, elastoplastik yaylar =====
+       x sağa, y yukarı, z arkadan öne (metre). Yay akma kuvvetini aşınca boyu kalıcı değişir, çok uzarsa kopar. */
+    const NX = 4,
+      NY = 3,
+      NZ = 9,
+      NN = NX * NY * NZ,
+      id = (i, j, k) => (k * NY + j) * NX + i;
+    const lat = (W, L, H) => {
+      const p = new Float64Array(NN * 3);
+      for (let k = 0; k < NZ; k++) for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) p.set([(i / (NX - 1) - 0.5) * W, 0.2 + (j / (NY - 1)) * (H - 0.2), (k / (NZ - 1)) * L], id(i, j, k) * 3);
+      return p;
+    };
+    const OF = [];
+    for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) if (c > 0 || (c === 0 && (b > 0 || (b === 0 && a > 0)))) OF.push([a, b, c]);
+    /* B: {W,L,H,m,eng:1 ön,-1 arka, st: sertlik}, D: önceki eziklik (metre), O: engel, V: ilk hız [vx, vz, r] */
+    const crash = (B, D, O, V, snap) => {
+      const R0 = lat(B.W, B.L, B.H),
+        p = new Float64Array(NN * 3),
+        v = new Float64Array(NN * 3),
+        f = new Float64Array(NN * 3),
+        m = new Float64Array(NN),
+        pk = new Float64Array(NN),
+        lf = new Float64Array(NN);
+      for (let i = 0; i < NN * 3; i++) p[i] = R0[i] + (D ? D[i] : 0);
+      /* kütle dağılımı: motor bloğu ağır, kaput ve bagaj üstü hafif */
+      let M = 0;
+      for (let k = 0; k < NZ; k++)
+        for (let j = 0; j < NY; j++)
+          for (let i = 0; i < NX; i++) {
+            const u = k / (NZ - 1),
+              top = j === NY - 1;
+            let q = [1.5, 1.1, u > 0.7 || u < 0.16 ? 0.35 : 0.8][j];
+            if (!top && i > 0 && i < 3 && (B.eng > 0 ? k === 6 || k === 7 : k === 1)) q += B.eng > 0 ? 2.3 : 3.4;
+            m[id(i, j, k)] = q;
+            M += q;
+          }
+      for (let i = 0; i < NN; i++) m[i] *= B.m / M;
+      /* yaylar */
+      const sa = [],
+        sb = [],
+        l0 = [],
+        lr = [],
+        ks = [],
+        fy = [];
+      for (let k = 0; k < NZ; k++)
+        for (let j = 0; j < NY; j++)
+          for (let i = 0; i < NX; i++)
+            for (const [a, b, c] of OF) {
+              const x = i + a,
+                y = j + b,
+                z = k + c;
+              if (x < 0 || x >= NX || y < 0 || y >= NY || z >= NZ) continue;
+              const A = id(i, j, k),
+                C = id(x, y, z),
+                l = Math.hypot(R0[C * 3] - R0[A * 3], R0[C * 3 + 1] - R0[A * 3 + 1], R0[C * 3 + 2] - R0[A * 3 + 2]),
+                l1 = Math.hypot(p[C * 3] - p[A * 3], p[C * 3 + 1] - p[A * 3 + 1], p[C * 3 + 2] - p[A * 3 + 2]),
+                u = (k + c / 2) / (NZ - 1);
+              /* ezilme bölgeleri önde ve arkada yumuşak, yolcu kafesi sert */
+              let q = u > 0.72 ? 0.8 + (0.98 - u) * 1.2 : u < 0.26 ? 0.75 : 3.4;
+              if (j === 2 && (u > 0.72 || u < 0.16)) q *= 0.35;
+              const ax = +(a !== 0) + +(b !== 0) + +(c !== 0);
+              q *= ax === 1 ? 1 : ax === 2 ? 0.42 : 0.2;
+              sa.push(A);
+              sb.push(C);
+              l0.push(l1);
+              lr.push(l);
+              fy.push(9500 * q * B.st);
+              ks.push((9500 * q * B.st) / (0.022 * l));
+            }
+      const ns = sa.length,
+        L0 = new Float64Array(l0),
+        FY = new Float64Array(fy),
+        SA = Int32Array.from(sa, (q) => q * 3),
+        SB = Int32Array.from(sb, (q) => q * 3),
+        LR = new Float64Array(lr),
+        KS = new Float64Array(ks),
+        BD = new Uint8Array(ns),
+        tot = new Float64Array(2),
+        ct = new Float64Array(NN),
+        spr = (C) => springs(ns, SA, SB, L0, LR, KS, FY, BD, p, v, f, C, tot),
+        dt = 0.0004;
+      for (let i = 0; i < NN; i++) {
+        /* öteleme + sapma */
+        v[i * 3] = V[0] + V[2] * (p[i * 3 + 2] - B.cz);
+        v[i * 3 + 2] = V[1] - V[2] * p[i * 3];
+      }
+      /* engel: ön yüzü ezilen ikinci cisim ya da sabit */
+      let zf = O.z0,
+        zb = 0,
+        vf = O.v || 0,
+        vb = O.v || 0,
+        Lo = 0,
+        zfb = 0;
+      const mb = O.m || 0,
+        mF = Math.min(60, mb * 0.3);
+      if (O.k !== "side") {
+        /* yüzey, en öndeki düğümün hemen önünde başlar */
+        let e = O.dir < 0 ? 1e9 : -1e9;
+        for (let i = 0; i < NN; i++) {
+          if (O.k === "face" && (Math.abs(p[i * 3] - O.x) > O.w / 2 || p[i * 3 + 1] < O.y0 || p[i * 3 + 1] > O.y1)) continue;
+          let zp = p[i * 3 + 2];
+          if (O.k === "pole") {
+            if (i % NX === NX - 1) continue;
+            const t = (O.x - p[i * 3]) / (p[i * 3 + 3] - p[i * 3]);
+            if (!(t >= 0 && t < 1)) continue;
+            zp = zp * (1 - t) + p[i * 3 + 5] * t;
+          }
+          e = O.dir < 0 ? Math.min(e, zp) : Math.max(e, zp);
+        }
+        if (Math.abs(e) > 1e8) e = O.dir < 0 ? 0 : B.L;
+        zf = zfb = e;
+      } else {
+        let e = -1e9;
+        for (let i = 0; i < NN; i++) e = Math.max(e, p[i * 3] * O.dir);
+        zf = e;
+      }
+      zb = zf;
+      let quiet = 0,
+        T = 0,
+        Eo = 0;
+      const kc = 1.1e6,
+        S = [];
+      const NT = 640;
+      for (T = 0; T < NT; T++) {
+        f.fill(0);
+        spr(T > NT - 150 || quiet > 35 ? 520 : 240);
+        /* temas */
+        let hit = 0,
+          Ff = 0;
+        for (let i = 0; i < NN; i++) {
+          const q = i * 3;
+          if (O.k === "side") {
+            const pen = p[q] * O.dir - zf;
+            if (pen > 0) {
+              const n = Math.max(0, kc * pen + v[q] * O.dir * 900);
+              f[q] -= n * O.dir;
+              f[q + 2] -= cl(v[q + 2] * 4000, -0.3 * n, 0.3 * n);
+              hit = 1;
+            }
+          } else if (O.k === "face") {
+            if (Math.abs(p[q] - O.x) > O.w / 2 || R0[q + 1] < O.y0 || R0[q + 1] > O.y1) continue;
+            const pen = O.dir < 0 ? zf - p[q + 2] : p[q + 2] - zf;
+            if (pen > 0) {
+              const s = O.dir < 0 ? -1 : 1,
+                n = Math.max(0, kc * pen + (v[q + 2] - vf) * s * 900);
+              f[q + 2] -= n * s;
+              f[q] -= cl(v[q] * 3000, -0.35 * n, 0.35 * n);
+              Ff += n * s;
+              hit = 1;
+            }
+          } else {
+            /* direk: iki düğüm arasındaki sac kirişe basar, kuvvet uçlara mesafeye göre bölünür */
+            if (i % NX === NX - 1) continue;
+            const b = q + 3,
+              t = (O.x - p[q]) / (p[b] - p[q] || 1e-6);
+            if (t < 0 || t >= 1) {
+              ct[i] = 0;
+              continue;
+            }
+            const p0 = p[q + 2] * (1 - t) + p[b + 2] * t - zf,
+              vz = v[q + 2] * (1 - t) + v[b + 2] * t;
+            /* temasa yeni giren sac birden itilmez: baskı yalnız hareketle artar, enerji uydurulmaz */
+            const pen = (ct[i] = p0 > 0 ? Math.min(p0, ct[i] + Math.max(0, vz) * dt + 1e-5) : 0);
+            if (pen > 0) {
+              const vx = v[q] * (1 - t) + v[b] * t,
+                n = Math.max(0, kc * pen + vz * 900),
+                ff = cl(vx * 3000, -0.35 * n, 0.35 * n);
+              f[q + 2] -= n * (1 - t);
+              f[b + 2] -= n * t;
+              f[q] -= ff * (1 - t);
+              f[b] -= ff * t;
+              hit = 1;
+            }
+          }
+        }
+        /* engelin kendi ezilmesi */
+        if (mb) {
+          const ko = O.f * 22;
+          let F = ko * (zf - zb - Lo);
+          if (Math.abs(F) > O.f) {
+            const s = sg(F),
+              dl = (Math.abs(F) - O.f) / ko;
+            Lo += s * dl;
+            Eo += O.f * dl;
+            F = s * O.f;
+          }
+          const dmp = (vf - vb) * 1500;
+          vf += ((Ff - F - dmp) / mF) * dt;
+          vb += ((F + dmp) / (mb - mF)) * dt;
+          zf += vf * dt;
+          zb += vb * dt;
+        }
+        for (let i = 0; i < NN; i++) {
+          const q = i * 3,
+            im = dt / m[i];
+          v[q] += f[q] * im;
+          v[q + 1] += f[q + 1] * im;
+          v[q + 2] += f[q + 2] * im;
+          p[q] += v[q] * dt;
+          p[q + 1] += v[q + 1] * dt;
+          p[q + 2] += v[q + 2] * dt;
+          lf[i] += (Math.hypot(f[q], f[q + 2]) / m[i] - lf[i]) * 0.13;
+          if (lf[i] > pk[i]) pk[i] = lf[i];
+        }
+        if (snap && T % snap === 0 && S.length < 9) S.push(rel(B, R0, p));
+        quiet = hit ? 0 : quiet + 1;
+        if (quiet > 95 && T > 130) break;
+      }
+      /* sonuç: momentumdan gövde hızı, açısal momentumdan savrulma */
+      let px = 0,
+        pz = 0,
+        cx = 0,
+        cz = 0;
+      for (let i = 0; i < NN; i++) {
+        px += m[i] * v[i * 3];
+        pz += m[i] * v[i * 3 + 2];
+        cx += m[i] * p[i * 3];
+        cz += m[i] * p[i * 3 + 2];
+      }
+      px /= B.m;
+      pz /= B.m;
+      cx /= B.m;
+      cz /= B.m;
+      let Lm = 0,
+        I = 0;
+      for (let i = 0; i < NN; i++) {
+        const x = p[i * 3] - cx,
+          z = p[i * 3 + 2] - cz;
+        Lm += m[i] * (z * (v[i * 3] - px) - x * (v[i * 3 + 2] - pz));
+        I += m[i] * (x * x + z * z);
+      }
+      /* soğurulan enerji: önce ve sonra hareket enerjisi farkı */
+      const Ek = (a, b, r) => 0.5 * B.m * (a * a + b * b) + 0.5 * I * r * r,
+        v2 = mb ? (vb * (mb - mF) + vf * mF) / mb : 0,
+        Ea = Math.max(0, Ek(V[0], V[1], V[2]) - Ek(px, pz, Lm / I) + 0.5 * mb * ((O.v || 0) * (O.v || 0) - v2 * v2) - Eo);
+      const out = rel(B, R0, p);
+      let mx = 0;
+      for (let i = 0; i < NN; i++) mx = Math.max(mx, Math.hypot(out[i * 3] - (D ? D[i * 3] : 0), out[i * 3 + 1] - (D ? D[i * 3 + 1] : 0), out[i * 3 + 2] - (D ? D[i * 3 + 2] : 0)));
+      if (snap) S.push(out);
+      return { vx: px, vz: pz, r: Lm / I, v2, E: Ea, Ep: tot[0], Eo, torn: tot[1], crush: mx, D: out, pk, S, t: T * dt };
+    };
+    /* yay döngüsü: ayrı ve tek tip dizilerle, tarayıcı hemen derler */
+    const springs = (ns, sa, sb, L0, lr, ks, FY, bad, p, v, f, C, tot) => {
+      for (let s = 0; s < ns; s++) {
+        if (bad[s] !== 0) continue;
+        const a = sa[s],
+          b = sb[s],
+          dx = p[b] - p[a],
+          dy = p[b + 1] - p[a + 1],
+          dz = p[b + 2] - p[a + 2],
+          l = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-9,
+          fY = FY[s];
+        let F = ks[s] * (l - L0[s]);
+        if (F > fY || F < -fY) {
+          /* akma: fazlası kalıcı boy değişimi olur, iş ısıya gider */
+          const sgn = F > 0 ? 1.0 : -1.0,
+            dl = (F * sgn - fY) / ks[s];
+          /* katlanıp sıkışan sac sertleşir */
+          const h = sgn < 0 && l < lr[s] * 0.35 ? fY * 1.04 : fY * (1 + dl * 0.5);
+          FY[s] = h < 4e5 ? h : 4e5;
+          L0[s] += sgn * dl;
+          tot[0] += fY * dl;
+          F = sgn * fY;
+          if (sgn > 0 && l > lr[s] * 1.42) {
+            bad[s] = 1;
+            tot[1] += 1;
+            continue;
+          }
+        }
+        const rv = ((v[b] - v[a]) * dx + (v[b + 1] - v[a + 1]) * dy + (v[b + 2] - v[a + 2]) * dz) / l,
+          q = (F + rv * C) / l,
+          fx = q * dx,
+          fy = q * dy,
+          fz = q * dz;
+        f[a] += fx;
+        f[a + 1] += fy;
+        f[a + 2] += fz;
+        f[b] -= fx;
+        f[b + 1] -= fy;
+        f[b + 2] -= fz;
+      }
+    };
+    /* gövdenin toplu hareketini (yolcu kafesine göre) çıkarır, yalnız şekil değişimi kalır */
+    const rel = (B, R0, p) => {
+      const q = Float64Array.from(p),
+        K = [];
+      for (let k = 2; k <= 5; k++) for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) K.push(id(i, j, k));
+      const fit = (a, b) => {
+        let ca = 0,
+          cb = 0,
+          ra = 0,
+          rb = 0;
+        for (const i of K) {
+          ca += q[i * 3 + a];
+          cb += q[i * 3 + b];
+          ra += R0[i * 3 + a];
+          rb += R0[i * 3 + b];
+        }
+        ca /= K.length;
+        cb /= K.length;
+        ra /= K.length;
+        rb /= K.length;
+        let s = 0,
+          c = 0;
+        for (const i of K) {
+          const x = q[i * 3 + a] - ca,
+            y = q[i * 3 + b] - cb,
+            u = R0[i * 3 + a] - ra,
+            w = R0[i * 3 + b] - rb;
+          s += x * w - y * u;
+          c += x * u + y * w;
+        }
+        const t = Math.atan2(s, c),
+          C = Math.cos(t),
+          Sx = Math.sin(t);
+        for (let i = 0; i < NN; i++) {
+          const x = q[i * 3 + a] - ca,
+            y = q[i * 3 + b] - cb;
+          q[i * 3 + a] = ra + x * C - y * Sx;
+          q[i * 3 + b] = rb + x * Sx + y * C;
+        }
+      };
+      fit(0, 2);
+      fit(1, 2);
+      fit(0, 1);
+      const D = new Float32Array(NN * 3);
+      for (let i = 0; i < NN * 3; i++) {
+        const lim = i % 3 === 2 ? 1.15 : 0.6;
+        D[i] = cl(q[i] - R0[i], -lim, lim);
+        if (Math.abs(D[i]) < 0.004) D[i] = 0;
+      }
+      return D;
+    };
+    return { make, fresh, step, wall, crash, torque, GR, NX, NY, NZ, NN, id, cl };
+  })();
+  /* ===== v99b: fizik çekirdeğini oyuna bağlar: sürücü, yol, temas, çarpışma ===== */
+  {
+    const Lz = (a, b) => (LANG === "en" ? b : a),
+      cl = AKV.cl,
+      MZ = 360 /* 1 metre = 360 yol birimi */,
+      LW2 = 6.5 /* yarım yol, metre */,
+      KC = 0.0017 /* çizim kıvrımı -> 1/metre */,
+      HZ = 480;
+    const HP = [60, 75, 92, 110, 135, 165],
+      CARP = {
+        emektar: { m: 900, wf: 0.53, wb: 2.48, k: 1, cda: 0.86, W: 1.6, L: 4.38, H: 1.4, eng: 1, st: 1 },
+        tosba: { m: 840, wf: 0.42, wb: 2.4, k: 0.9, cda: 0.84, W: 1.55, L: 3.75, H: 1.45, eng: -1, st: 0.95, clf: 0.05 },
+        canavar: { m: 920, wf: 0.5, wb: 2.41, k: 1.45, cda: 0.66, W: 1.76, L: 4.07, H: 1.28, eng: 1, st: 1, lsd: 1, clf: -0.08, clr: -0.26, h: 0.48, fs: 1.7, zt: 0.38, rl: 6300 },
+      },
+      CLSP = { 1: { m: 7000, wf: 0.42, wb: 4.6, tw: 1.9, h: 1.1, R: 0.45, k: 3.4, cda: 5, W: 2.4, L: 8, H: 3, eng: 1, st: 3, Iw: 6, mu: 0.8, fd: 5.2 }, 2: { m: 1800, wf: 0.5, wb: 3, tw: 1.6, h: 0.72, R: 0.34, k: 1.7, cda: 1.4, W: 1.9, L: 5, H: 2, eng: 1, st: 1.4, Iw: 1.6 }, 3: { m: 1200, wf: 0.55, wb: 2.6, k: 1.6, cda: 0.7, W: 1.75, L: 4.4, H: 1.45, eng: 1, st: 1.1 } };
+    akHp = (l) => Math.round(HP[l] * (CARP[vt] || CLSP[VT[vt].cls] || CLSP[3]).k);
+    let P = null,
+      S = AKV.fresh(),
+      B = null,
+      key = "",
+      outS = -1,
+      outP = 9,
+      dT = 0,
+      sq = 0,
+      abT = 0,
+      ls = 0,
+      hrm = 0,
+      realign = false,
+      lastZ = 0;
+    const mods = () => {
+      try {
+        return JSON.parse(akMod());
+      } catch (e) {
+        return {};
+      }
+    };
+    const tune = () => (X2.v66 && X2.v66.tn && X2.v66.tn[vt]) || (X2.v6 && X2.v6.tn && X2.v6.tn[vt]) || (typeof akV6 !== "undefined" && akV6 && akV6.tn && akV6.tn[vt]) || {};
+    const setup = () => {
+      const u = own[vt] ? own[vt].u[0] | 0 : 0,
+        t = tune(),
+        m = mods(),
+        k = [vt, u, t.br | 0, t.tr | 0, t.su | 0, m.s | 0, m.h | 0, cargo ? 1 : 0, TRL ? 1 : 0, lost.length].join();
+      if (k === key) return;
+      key = k;
+      const o = Object.assign({}, CARP[vt] || CLSP[VT[vt].cls] || CLSP[3]),
+        sp = m.s | 0;
+      o.hp = HP[u] * o.k;
+      o.m += (cargo ? 140 : 0) + (TRL ? 320 : 0) + 75;
+      o.mu = (o.mu || 0.95) * (1 + 0.035 * (t.tr | 0));
+      o.bk = 1 + 0.07 * (t.br | 0);
+      o.fs = (o.fs || 1.35) * (1 + 0.07 * (t.su | 0));
+      o.zt = (o.zt || 0.32) + 0.03 * (t.su | 0);
+      o.arb = 9000 * (1 + 0.22 * (t.su | 0));
+      o.h = (o.h || 0.54) + [0, -0.04, -0.07, 0.05][m.h | 0];
+      o.clr = (o.clr == null ? 0.02 : o.clr) - [0, 0.12, 0.32][sp];
+      o.cda += [0, 0.02, 0.06][sp] + (lost.includes("bumper") ? 0.05 : 0);
+      if (u > 2) o.rl = (o.rl || 5700) + 250 * (u - 2);
+      P = AKV.make(o);
+      B = { W: o.W, L: o.L, H: o.H, m: o.m, eng: o.eng, st: o.st, cz: o.L * (0.5 + (o.wf - 0.5) * 0.5) };
+    };
+
+    /* ---------- yol: yükseklik, eğim, kıvrım, pürüz ---------- */
+    const Ym = (s) => {
+        /* üç dilimlik yumuşatma: köşeli çizim yüksekliği düzgün eğri olur */
+        const i = Math.floor(s),
+          t = s - i,
+          w0 = 0.5 * (1 - t) * (1 - t),
+          w2 = 0.5 * t * t;
+        return (Y(i - 1) * w0 + Y(i) * (1 - w0 - w2) + Y(i + 1) * w2) / 307;
+      },
+      cAt = (s) => {
+        const i = Math.floor(s),
+          t = s - i;
+        return curve(i) * (1 - t) + curve(i + 1) * t;
+      },
+      rough = (x, y, off) => {
+        /* x, y metre: asfalt pürüzü, yol dışında tümsek */
+        const a = Math.sin(x * 1.7 + y * 2.1) * 0.0016 + Math.sin(x * 4.3 - y * 3.3) * 0.0009;
+        return off ? a + Math.sin(x * 0.9 + y * 1.3) * 0.016 + Math.sin(x * 2.3 - y * 2.9) * 0.009 : a;
+      };
+
+    /* ---------- eziklik kaydı ---------- */
+    const dBy = new Map();
+    const dfOf = () => {
+      const o = own[vt];
+      if (!o || !o.df) return null;
+      let q = dBy.get(o.df);
+      if (!q) {
+        q = Float32Array.from(o.df, (v) => v / 1000);
+        dBy.clear();
+        dBy.set(o.df, q);
+      }
+      return q;
+    };
+    const setDf = (D) => {
+      if (!own[vt]) return;
+      own[vt].df = D ? Array.from(D, (v) => Math.round(v * 1000)) : null;
+      own[vt].dv = ((own[vt].dv | 0) + 1) % 1e6;
+      setup();
+    };
+    akDent = () => {
+      const D = dfOf();
+      if (!D) {
+        window.__akDef = null;
+        return 0;
+      }
+      if (!B || key.split(",")[0] !== vt) setup();
+      window.__akDef = { D, W: B.W, L: B.L, H: B.H };
+      return own[vt].dv | 0 || 1;
+    };
+
+    /* ---------- çarpışma ---------- */
+    const CS = window.__akCS = { on: 0, n: 0 };
+    const nd = (D, i, j, k, c) => D[AKV.id(i, j, k) * 3 + c],
+      rip = (k) => {
+        if (!lost.includes(k)) dropPart(k);
+      };
+    akCrash = (O) => {
+      setup();
+      if (!P || foot || fy) return null;
+      const V = [S.vy, S.vx, S.r],
+        cz = V[1] - (O.v || 0) * (O.k === "side" ? 0 : 1),
+        old = dfOf(),
+        v0 = Math.hypot(S.vx, S.vy);
+      /* araba yan kaymışsa darbe yandan gelir */
+      if (O.k !== "side" && Math.abs(S.psi) > 0.85 && Math.abs(S.psi) < 2.3) O = { k: "side", dir: S.vy > 0 ? 1 : -1 };
+      const dvn = O.k === "side" ? Math.max(0, S.vy * O.dir) : Math.abs(cz);
+      if (dvn < 1.4) {
+        /* çok hafif dokunuş: esnek olmayan temas, ezilme yok */
+        const m2 = O.m || 1e9;
+        if (O.k === "side") S.vy *= -0.1;
+        else {
+          const vc = (P.m * S.vx + m2 * (O.v || 0)) / (P.m + m2);
+          S.vx = vc;
+          O.v2 = vc;
+        }
+        sync();
+        return { v2: O.v2 || 0, E: 0, dv: dvn };
+      }
+      const R = AKV.crash(B, old, O, V, 55);
+      S.vx = R.vz;
+      S.vy = R.vx;
+      S.r = cl(R.r, -7, 7);
+      for (let i = 0; i < 4; i++) S.w[i] = S.vx / P.R;
+      S.zv += 0.12 * Math.min(6, dvn);
+      const D = R.D,
+        G = 9.81;
+      let hurt = R.E / 2500;
+      dmg = Math.min(100, dmg + hurt * (DIF.dm || 1));
+      shake = Math.max(shake, Math.min(1.5, 0.25 + dvn / 11));
+      if (R.crush > 0.012) setDf(D);
+      /* parça kopması: bağlantı kuvveti ya da bağlandığı sacın ezilmesi sınırı aşınca */
+      const fz = [0, 1, 2, 3].reduce((a, i) => a + nd(D, i, 0, 8, 2), 0) / -4,
+        rz = [0, 1, 2, 3].reduce((a, i) => a + nd(D, i, 0, 0, 2), 0) / 4,
+        ad = (i, k) => Math.hypot(nd(D, i, 1, k, 0), nd(D, i, 1, k, 2)),
+        cab = Math.max(R.pk[AKV.id(0, 1, 5)], R.pk[AKV.id(3, 1, 5)]) / G,
+        L = [];
+      if (Math.max(fz, rz) > 0.2) L.push("bumper");
+      if (Math.max(ad(0, 8), vt === "canavar" ? ad(0, 0) : 0) > 0.3) L.push("lampL");
+      if (Math.max(ad(3, 8), vt === "canavar" ? ad(3, 0) : 0) > 0.3) L.push("lampR");
+      if (cab > 95) L.push("mirror");
+      if (Math.max(...[3, 4, 5].map((k) => Math.max(nd(D, 0, 1, k, 0), -nd(D, 3, 1, k, 0)))) > 0.13 || cab > 210) L.push("door");
+      L.forEach((k) => rip(k));
+      CS.n++;
+      CS.R = R;
+      CS.last = { E: R.E, dv: dvn, crush: R.crush, cab, v0, L };
+      if (dvn > 2.5) {
+        if (window.__sfx) {
+          window.__sfx.sfx("impact", Math.min(1, 0.3 + dvn / 18), 1.35 - Math.min(0.5, dvn / 40));
+          if (dvn > 11) window.__sfx.sfx("glass", 0.5);
+          if (L.length) setTimeout(() => window.__sfx.sfx("impact", 0.3, 1.8), 260);
+        }
+        akEmit("spark", W / 2, H * 0.74, W * 0.13, 1, Math.min(26, 6 + dvn));
+      }
+      if (R.crush > 0.1 && R.E > 14000) show(R, O, dvn);
+      sync();
+      return Object.assign(R, { dv: dvn });
+    };
+    const sync = () => {
+      S.ds = S.vx * Math.cos(S.psi) - S.vy * Math.sin(S.psi);
+      speed = Math.max(0, rev ? -S.ds : S.ds) * MZ;
+      outS = speed;
+    };
+
+    /* ---------- hasar penceresi: gerçek ezilme adımları ---------- */
+    const el = document.createElement("div");
+    el.id = "ak-ez";
+    el.hidden = true;
+    el.innerHTML = "<canvas width=300 height=190></canvas><b></b><span></span>";
+    G.appendChild(el);
+    let anim = null;
+    const show = (R, O, dv) => {
+      const fr = !(O.k === "face" && O.dir < 0) && !(O.k === "side"),
+        n = R.S.length,
+        pick = [1, 2, 3, n - 1].map((i) => R.S[Math.min(i, n - 1)]),
+        side = O.k === "side" ? O.dir : (O.x || 0) >= 0 ? 1 : -1;
+      anim = { L: pick, i: 0, t: performance.now(), end: performance.now() + 4600, fr, yaw: (fr ? 1 : -1) * side * 4, t0: 0, id: CS.n };
+      el.querySelector("b").textContent = Math.round(dv * 3.6) + " km/h";
+      el.querySelector("span").textContent = Lz("Ezilme ", "Crush ") + Math.round(R.crush * 100) + " cm, " + Math.round(R.E / 1000) + " kJ";
+      el.firstChild.getContext("2d").clearRect(0, 0, 300, 190);
+      el.hidden = false;
+      el.classList.remove("in");
+      void el.offsetWidth;
+      el.classList.add("in");
+    };
+    setInterval(() => {
+      try {
+        if (!anim) return;
+        const n = performance.now();
+        if (n > anim.end || G.dataset.s || foot || fy) {
+          el.hidden = true;
+          anim = null;
+          return;
+        }
+        if (n < anim.t || anim.i >= anim.L.length) return;
+        const a = A3();
+        if (!a) return;
+        const keep = window.__akDef,
+          last = anim.i === anim.L.length - 1,
+          mo = mods();
+        akDent();
+        const cur = window.__akDef;
+        if (!cur) return;
+        a.frame(4, false);
+        window.__akDef = { D: last ? cur.D : anim.L[anim.i], W: cur.W, L: cur.L, H: cur.H };
+        if (!last) mo.d = "k" + anim.id + "." + anim.i;
+        let o = null;
+        try {
+          o = a.vehicle(vt, vcol, anim.fr, anim.yaw, JSON.stringify(mo), true);
+        } finally {
+          window.__akDef = cur || keep;
+        }
+        if (!o) return;
+        const x = el.firstChild.getContext("2d");
+        /* modeli büyük çizip boşluğu kırp, pencereye ortala */
+        const c2 = document.createElement("canvas");
+        c2.width = c2.height = 420;
+        const y = c2.getContext("2d", { willReadFrequently: true });
+        y.__k = 1;
+        a.put(y, o, 210, 330, 150);
+        const q = y.getImageData(0, 0, 420, 420).data;
+        let l = 420,
+          r = 0,
+          u = 420,
+          b = 0;
+        for (let j = 0; j < 420; j += 3)
+          for (let i = 0; i < 420; i += 3)
+            if (q[(j * 420 + i) * 4 + 3] > 60) {
+              if (i < l) l = i;
+              if (i > r) r = i;
+              if (j < u) u = j;
+              if (j > b) b = j;
+            }
+        if (r <= l) return;
+        if (!anim.box) anim.box = [(l + r) / 2, b + 2, Math.min(290 / (r - l + 6), 180 / (b - u + 6))];
+        const [mx, my, k] = anim.box;
+        x.clearRect(0, 0, 300, 190);
+        x.drawImage(c2, 150 - mx * k, 186 - my * k, 420 * k, 420 * k);
+        anim.i++;
+        anim.t = n + 150;
+      } catch (e) {
+        anim = null;
+        el.hidden = true;
+      }
+    }, 50);
+
+    /* ---------- sürücü + fizik adımı ---------- */
+    const vis = (dt) => {
+      const A = AKT1,
+        big = Math.abs(S.psi) > 0.62;
+      A.yaw = S.psi;
+      A.roll = cl(S.ph * 1.15, -0.13, 0.13);
+      A.pitch = cl(-S.th * 1.1, -0.06, 0.06);
+      A.hv = cl(S.z, -0.08, 0.35);
+      A.cam += ((big ? Math.sign(S.psi) * 0.3 : S.psi) * (camMode === 1 ? 1 : 0.42) - A.cam) * Math.min(1, dt * (camMode === 1 ? 12 : 4.5));
+      A.lat = S.ay;
+      const s = Math.max(...S.sl) * (Math.abs(S.vx) + Math.abs(S.vy) > 3 || S.thr > 0.5 ? 1 : 0);
+      A.slip = Math.max(0, s - 0.8) * 0.7;
+      sq -= dt;
+      if (A.slip > 0.3 && sq <= 0 && rn < 0.5 && sn < 0.3 && Math.abs(px) < 1.05) {
+        sq = 0.7;
+        if (window.__sfx) window.__sfx.sfx("skid", Math.min(0.45, 0.1 + A.slip * 0.16), 0.86 + Math.min(0.25, Math.abs(S.vx) / 160));
+      }
+    };
+    const reset = () => {
+      const g = S.gear;
+      S = AKV.fresh();
+      S.gear = Math.max(1, g);
+      S.d = px * LW2;
+      realign = false;
+      AKT1.yaw = AKT1.roll = AKT1.pitch = AKT1.cam = AKT1.hv = 0;
+    };
+    akPhy = (dt) => {
+      setup();
+      if (!(dt > 0)) return;
+      /* olaylar (vapur, çekici, mola...) hızı ya da yeri değiştirdiyse fizik durumu ona uyar */
+      if (Math.abs(pos - lastZ) > SL * 12) {
+        const v = speed;
+        reset();
+        S.vx = (rev ? -v : v) / MZ;
+        for (let i = 0; i < 4; i++) S.w[i] = S.vx / P.R;
+      } else if (Math.abs(speed - outS) > 0.5) {
+        const v1 = (rev ? -speed : speed) / MZ,
+          v0 = Math.hypot(S.vx, S.vy);
+        if (speed <= 0) {
+          S.vx = S.vy = S.r = 0;
+          S.w.fill(0);
+        } else if (v0 > 0.5 && outS > 1) {
+          const k = speed / outS;
+          S.vx *= k;
+          S.vy *= k;
+          S.r *= Math.min(1, k);
+          for (let i = 0; i < 4; i++) S.w[i] *= k;
+        } else {
+          S.vx = v1;
+          for (let i = 0; i < 4; i++) S.w[i] = v1 / P.R;
+        }
+      }
+      if (Math.abs(px - outP) > 1e-6) S.d = px * LW2;
+      const i0 = Math.floor(pos / SL),
+        v = Math.hypot(S.vx, S.vy),
+        drv = X2.drv == null ? 1 : X2.drv,
+        man = !!X2.man && !rev,
+        tz = akTz(i0) === 2,
+        has = akFlt || (() => false),
+        off = Math.abs(px) > 1.05 && !(akTz(i0) || akX(i0)),
+        t = tune(),
+        D = dfOf();
+      /* --- zemin --- */
+      const win = X2.wint ? 0.35 : 1,
+        ch = X2.chain ? 0.45 : 1,
+        tw = X2.tw || 0,
+        gw = cl(1 - rn * (0.3 + 0.12 * tw - 0.02 * (t.tr | 0)) - sn * 0.62 * win * ch - Math.max(0, tw - 0.5) * 0.25, 0.22, 1),
+        mu = [0, 0, 0, 0],
+        cr = [0, 0, 0, 0];
+      for (let i = 0; i < 4; i++) {
+        const y = (S.d + P.Yw[i] * Math.cos(S.psi)) / LW2,
+          o = Math.abs(y) > 1.05 && off;
+        mu[i] = gw * (o ? 0.62 : 1);
+        cr[i] = 0.013 + (o ? 0.075 : 0) + sn * 0.02 + (X2.chain && sn < 0.1 ? 0.02 : 0);
+        if (flat && i === (flatDir > 0 ? 1 : 0)) {
+          mu[i] *= 0.6;
+          cr[i] += 0.09;
+        }
+      }
+      /* --- pedallar: ayak gazı ve freni aşamalı basar --- */
+      const go = keys.up || (auto && v * MZ < MS * 0.85),
+        gasOk = engOn && fuel > 0 && !X2.dead && !(akGov && v * MZ > akGov);
+      let thr = gasOk && go && !keys.dn ? 1 : 0,
+        brk = keys.dn ? 1 : 0;
+      if (gasOk && ZQ.cr && !go && !brk) thr = cl(((ZQ.crV - v * MZ) / MZ) * 0.5 + 0.25, 0, 1);
+      const dr = P.rwd ? 2 : 0,
+        ws = Math.max(S.sl[dr], S.sl[dr + 1]);
+      /* yardım açıkken sürücü patinajda gazı kısar */
+      if (drv < 2 && thr && !ZQ.hb) thr *= cl(1 - (ws - 1) * 1.1, 0.18, 1);
+      if (!go && !brk && v < 0.35 && !(ZQ.cr > 0)) brk = 0.6; /* durunca ayak frende */
+      brk *= (has("brake") ? 0.45 : 1) * (1 - 0.5 * cl(((X2.pw || 0) - 0.6) / 0.4, 0, 1));
+      if (Math.abs(S.psi) > 1.35 && !rev) {
+        /* ters dönerken gaz verilmez: sürücü frene basıp arabayı durdurur */
+        thr = 0;
+        brk = 1;
+      }
+      /* --- motor sağlığı --- */
+      const pw = Math.max(0.58, 1 - dmg / 260) * (ZQ.temp > 0.93 ? 0.35 : 1) * (nitro > 0 ? 1.7 : 1) * (1 - cl(D ? Math.max(0, -nd(D, 1, 0, P && B.eng > 0 ? 7 : 1, 2) * (B.eng > 0 ? 1 : -1) - 0.2) : 0, 0, 0.12)),
+        rl = has("gear") && S.gear >= 3 ? 4950 : has("rad") && v > 19 ? 3000 : 0;
+      /* --- direksiyon --- */
+      const s0 = pos / SL,
+        pv = Math.max(0, S.ds) * 0.22 * 1.8,
+        kr = cAt(s0 + pv) * KC,
+        muA = P.mu * gw * (off ? 0.62 : 1),
+        cap = Math.min(0.58, ((P.wb * muA * 9.81) / Math.max(4, v * v)) * 1.05 + 0.14 * 1.15),
+        toe = D ? cl((nd(D, 0, 0, 7, 0) + nd(D, 3, 0, 7, 0)) * 0.025, -0.008, 0.008) : 0;
+      const sst = cl(st * (X2.ss || 1), -1.5, 1.5);
+      let dl,
+        vk = Math.max(3, v);
+      /* sürücü ayağı: önündeki viraj bu hızla dönülmezse gazı keser, tam yardımda fren de yapar */
+      if (drv < 2 && !rev && !ZQ.hb && v > 12) {
+        let km = 0;
+        for (let q = 1; q <= 6; q++) km = Math.max(km, Math.abs(cAt(s0 + q * v * 0.36)));
+        const vm = Math.sqrt((muA * 9.81 * (drv ? 0.92 : 0.8)) / Math.max(1e-4, km * KC));
+        if (v > vm) {
+          thr = Math.min(thr, cl(1 - (v - vm) * 0.6, 0, 1));
+          if (!drv) brk = Math.max(brk, cl((v - vm) * 0.12, 0, 0.6));
+        }
+      }
+      const slide = Math.abs(S.vy) > 2.2 && v > 6;
+      if (rev) dl = st * 0.5;
+      else if (drv >= 2 || (ZQ.hb && Math.abs(st) > 0.05)) {
+        dl = cl(sst, -1.2, 1.2) * cap * (drv >= 2 ? 1.1 : 1);
+        if (Math.abs(st) < 0.05) dl = -cl(S.psi * 0.0 + (slide ? Math.atan2(S.vy, Math.max(2, S.vx)) * -1 : 0), -0.5, 0.5);
+        dT = S.d;
+      } else {
+        /* yardım yalnız direksiyonu çevirir: yolun kıvrımını izler, burnu istenen açıya getirir. Kuvvetlere karışmaz */
+        const hand = Math.abs(st) > 0.04,
+          /* kavşakta yolu izleyen sensin: direksiyon ancak sen çevirince döner */
+          ff = tz ? Math.max(0, Math.min(1, st * Math.sign(kr) * 1.05)) : 1,
+          want = hand && !(tz && ff > 0) ? sst * Math.min(0.34, (tz ? 2.5 : 6) / vk) : 0;
+        if (hand || slide || tz) dT = S.d + S.dd * 0.35;
+        const ln = Math.abs(dT) < 1.6 && !hand ? 0 : go && Math.abs(dT) > 4.6 ? Math.sign(dT) * 3.6 : dT;
+        dl = kr * ff * (P.wb + 0.0022 * v * v) + ((want - S.psi * (tz && !hand ? 0 : 1)) * 3.3 * P.wb) / vk - (S.r - kr * ff * S.ds) * 0.09 - (hand ? 0 : (((cl(S.d - ln, -1.6, 1.6) * 1.7 * P.wb) / (vk * vk)) * Math.min(1, v / 5)));
+        if (slide) dl += Math.atan2(S.vy, Math.max(2, S.vx)) * 0.7;
+        dl = cl(dl, -cap, cap);
+      }
+      dl += toe + (has("steer") ? 0.012 : 0) + (fatigue > 85 ? (Math.sin(tt * 0.9) * 0.01 * (fatigue - 85)) / 15 : 0);
+      dl = cl(dl, -0.6, 0.6);
+
+      /* --- duvarlar --- */
+      const lo = (akGap(i0) !== 2 && !akX(i0) ? -0.98 : -2.2) * LW2,
+        rs = akRail(i0),
+        hi = (rs > 0 ? 1.06 : 2.2) * LW2;
+      /* --- alt adımlar --- */
+      const n = Math.max(1, Math.ceil(dt * HZ)),
+        h = dt / n,
+        pad = S.d > 1.1 * LW2,
+        wind = ZQ.wD > 0 ? ZQ.wV * 11 : 0,
+        E = { slope: 0, kv: 0, kap: 0, hr: [0, 0, 0, 0], mu, cr, on: engOn && fuel > 0 && !X2.dead, thr, brk, hb: ZQ.hb, abs: X2.abs, pw, cd: 1, wind, man, dn: brk > 0, rl, tr: 4.5 * (X2.gs || 1) };
+      let hitV = 0,
+        hitS = 0,
+        z = pos,
+        rub = 0;
+      for (let q = 0; q < n; q++) {
+        /* vites kutusu */
+        if (rev) S.gear = -1;
+        else if (S.gear < 0) S.gear = 1;
+        const wv = Math.max(0, S.vx) / P.R;
+        if (man) {
+          if (ZQ.gear !== S.gear) {
+            S.gear = ZQ.gear;
+            S.shT = 0.22;
+          }
+        } else if (!rev && S.shT <= 0) {
+          const nn = wv * AKV.GR[S.gear - 1] * P.fd * 9.549,
+            mx = has("gear") ? 3 : 5,
+            up = S.thr > 0.6 ? P.rl - 550 : 2900,
+            nd2 = S.gear > 1 ? wv * AKV.GR[S.gear - 2] * P.fd * 9.549 : 1e9;
+          if (nn > up && S.gear < mx && !brk) {
+            S.gear++;
+            S.shT = 0.24;
+          } else if (S.gear > 1 && nd2 < (S.thr > 0.6 ? P.rl - 1750 : 2300)) {
+            S.gear--;
+            S.shT = 0.16;
+          }
+        }
+        S.dl += cl(dl - S.dl, -h * 1.9, h * 1.9);
+        const s = z / SL,
+          mz = z / MZ,
+          a = Ym(s - 1.8),
+          b = Ym(s),
+          c = Ym(s + 1.8),
+          st1 = (1.8 * SL) / MZ;
+        E.slope = cl(Math.atan((c - a) / (2 * st1)), -0.2, 0.2);
+        E.kv = cl(((a + c - 2 * b) / (st1 * st1)) * 0.5, -0.006, 0.009);
+        E.kap = cAt(s) * KC;
+        for (let i = 0; i < 4; i++) E.hr[i] = rough(mz + P.X[i], S.d + P.Yw[i], cr[i] > 0.05);
+        const ds = AKV.step(P, S, E, h);
+        z += ds * MZ;
+        if (S.d < lo) {
+          const vn = AKV.wall(P, S, -1, 0.12, 0.32);
+          S.d = lo;
+          rub = -1;
+          if (vn > hitV) ((hitV = vn), (hitS = -1));
+        } else if (S.d > hi) {
+          const vn = AKV.wall(P, S, 1, 0.12, 0.32);
+          S.d = hi;
+          rub = 1;
+          if (vn > hitV) ((hitV = vn), (hitS = 1));
+        }
+      }
+      if (!isFinite(S.vx + S.vy + S.r + S.d + z + S.z)) {
+        reset();
+        z = pos;
+      }
+      /* manuelde motor boğulması */
+      if (man && engOn && S.we < 48 && S.gear > 0 && S.clu > 0.5) {
+        engOn = false;
+        crankT = 0;
+        toast(Lz("⚙ Motor stop etti! 1. viteste al (Q) ve tekrar çalıştır", "⚙ Engine stalled! Shift to 1st (Q) and restart"));
+      }
+      /* bariyer: sürtünme kıvılcımı, sert vuruşta yan sac ezilir */
+      if (hitS && hitV > 2.6 && tt - ls > 0.4) {
+        ls = tt;
+        const vy = S.vy;
+        S.vy = hitV * hitS;
+        const keepX = S.vx,
+          kr0 = S.r;
+        akCrash({ k: "side", dir: hitS });
+        /* itme zaten alt adımda verildi, burada yalnız ezilme kaydedilir */
+        S.vx = keepX;
+        S.vy = vy;
+        S.r = kr0;
+      } else if (rub && v > 2) {
+        shake = Math.max(shake, 0.12);
+        dmg = Math.min(99, dmg + dt * 0.04 * v);
+        akEmit("spark", W / 2 + rub * W * 0.09, H * 0.86, W * 0.1, 1);
+        if (tt - ls > 0.6) {
+          ls = tt;
+          if (window.__sfx) window.__sfx.sfx("impact", 0.3, 1.25);
+        }
+      }
+      /* arabayı ters çeviren savrulmadan sonra sürücü durup burnunu yola çevirir */
+      const vv = Math.hypot(S.vx, S.vy);
+      if (Math.abs(S.psi) > 1.05 && vv < 1.6) realign = true;
+      if (realign) {
+        S.vx = S.vy = S.r = 0;
+        S.w.fill(0);
+        z = pos;
+        S.psi -= Math.sign(S.psi) * Math.min(Math.abs(S.psi), dt * 1.7);
+        if (Math.abs(S.psi) < 0.03) realign = false;
+      }
+      /* oyun değişkenleri */
+      if (off && v > 3) shake = Math.max(shake, 0.12);
+      px = cl(S.d / LW2, -2.2, 2.2);
+      const dz = z - pos;
+      pos = z;
+      S.ds = realign ? 0 : S.ds;
+      speed = Math.max(0, (rev ? -1 : 1) * S.ds * MZ);
+      if (speed < 12 && !go) speed = 0;
+      outS = speed;
+      outP = px;
+      lastZ = pos;
+      ZQ.hbD = 0;
+      if (!man) ZQ.gear = Math.max(1, S.gear);
+      PO.rpm = ZQ.rpm = cl((S.we * 9.549 - 800) / 5000, 0, 1.04);
+      PO.gear = ZQ.gear;
+      PO.px = px;
+      PO.sp = speed;
+      if (Math.max(S.ab[0], S.ab[1]) < 0.9 && brk && v > 4) shake = Math.max(shake, 0.05);
+      vis(dt);
+    };
+    const PO = { rpm: 0, gear: 1, px: 0, sp: 0 };
+    /* eski katmanlar bilgi üretir (ısı, balata, uyarı), ama kuvvet uygulamaz */
+    akHold = () => (foot || fy ? null : [speed, px, ZQ.gear, ZQ.rpm]);
+    akFree = (k) => {
+      if (!k) return;
+      speed = k[0];
+      px = k[1];
+      if (!X2.man) ZQ.gear = k[2];
+      ZQ.rpm = k[3];
+    };
+
+    /* ---------- araçlara çarpma ---------- */
+    const MA = { truck: 9000, bus: 10000, garbage: 9000, tanker: 11000, fire: 9000, coach: 12000, minibus: 2600, van: 2100, ambulance: 2800, pickup: 1800, suv: 1700 };
+    {
+      const c0 = carHit;
+      carHit = function (c) {
+        const v1 = Math.max(0, c.v || 0) / MZ,
+          beh = c.z < pos,
+          rel = (S.ds - v1) * (beh ? -1 : 1);
+        if (rel <= 0.1) {
+          if (!beh) c.z = Math.max(c.z, pos + SL * 0.95);
+          else c.z = Math.min(c.z, pos - SL * 0.95);
+          return;
+        }
+        const s0 = speed,
+          p0 = px,
+          d0 = dmg,
+          w0 = c.wreck,
+          m = MA[c.t] || 1150,
+          hv = m > 5000;
+        if (rel > 2.2 && tt - (c.akT || -9) > 0.6) {
+          akNoDrop = true;
+          try {
+            c0(c);
+          } finally {
+            akNoDrop = false;
+          }
+        }
+        c.akT = tt;
+        speed = s0;
+        px = p0;
+        dmg = d0;
+        const R = akCrash({ k: "face", dir: beh ? -1 : 1, x: cl((c.x - px) * LW2, -1.5, 1.5), w: hv ? 2.45 : 1.75, y0: hv && !beh ? 0.45 : 0, y1: hv ? 3.4 : 1.15, m, v: v1 * Math.cos(S.psi), f: hv ? 7e5 : 1.7e5 });
+        if (!R) return;
+        c.v = Math.max(0, R.v2 * MZ);
+        if (c.wreck && !w0) c.wt = 0;
+        c.z = beh ? Math.min(c.z, pos - SL * 0.95) : Math.max(c.z, pos + SL * 0.95);
+        c.bt = 0.8;
+      };
+    }
+    startSpin = function () {};
+    akRear = (k) => {
+      const D = dfOf();
+      return !D || Math.hypot(nd(D, k ? 3 : 0, 1, 0, 0), nd(D, k ? 3 : 0, 1, 0, 2)) > 0.2;
+    };
+
+    /* ---------- tamir: hasar düşünce sac da düzelir ---------- */
+    let dm1 = dmg,
+      vt1 = vt;
+    {
+      const u0 = update;
+      update = function (dt) {
+        u0(dt);
+        if (vt1 !== vt) {
+          vt1 = vt;
+          dm1 = dmg;
+        }
+        if (own[vt] && own[vt].df) {
+          if (dmg < 1) setDf(null);
+          else if (dmg < dm1 - 4) setDf(dfOf().map((v) => (Math.abs(v * (dmg / dm1)) < 0.004 ? 0 : v * (dmg / dm1))));
+        }
+        if (dmg < dm1 - 4 || dmg > dm1) dm1 = dmg;
+        if (foot || fy || G.dataset.s) {
+          AKT1.yaw = AKT1.roll = AKT1.pitch = AKT1.cam = AKT1.hv = 0;
+          if (foot || fy) ((outS = -1), (lastZ = -1e9));
+        }
+        /* düşen parçalar yolda sürtünerek durur */
+        for (const d of deb)
+          if (d.v > 0) {
+            d.z += d.v * dt * MZ;
+            d.x = cl(d.x + d.u * dt, -0.95, 1.3);
+            d.v -= 6.5 * dt;
+            d.i = Math.floor(d.z / SL);
+          }
+      };
+    }
+    {
+      const d0 = dropPart;
+      dropPart = function (k) {
+        if (akNoDrop && !k) return;
+        const n = deb.length;
+        d0(k);
+        if (deb.length > n) {
+          const d = deb[deb.length - 1];
+          d.z = pos + SL * 0.8;
+          d.v = Math.max(1, Math.abs(S.vx) * 0.9 + 1.5);
+          d.u = (Math.random() - 0.5) * 0.5;
+          d.x = cl(px + (k === "lampL" || k === "door" ? -0.12 : 0.12), -0.9, 0.95);
+        }
+      };
+    }
+    window.__phy = { S: () => S, P: () => P, B: () => B, CS, reset, sync };
+  }
 
   let last = 0;
   function loop(t) {
@@ -27366,7 +28322,6 @@
     tt += dt;
     if (nitro > 0) {
       nitro -= dt;
-      if (play && !foot && !fy && fuel > 0) speed = Math.min(MS * vms(), speed + MS * 0.5 * dt);
     }
     if (spin) {
       spin.t += dt;
