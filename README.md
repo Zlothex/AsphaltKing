@@ -5,7 +5,6 @@ Qulvaris Studios. Emektar ile Türkiye'yi şehir şehir keşfetme oyunu. Tarayı
 ## Dosyalar
 
 - `index.html`: oyunun tamamı. GitHub Pages'te açılınca telefona eklenebilir, internet yokken çalışır, yeni sürümü kendisi indirir.
-- `blogger/AsphaltKing.html`: Blogger sayfasına yapıştırılacak tek parça sürüm (2 MB sınırının altında).
 - `sw.js`, `manifest.webmanifest`, `icon-*.png`: çevrimdışı oynama ve ana ekran simgesi.
 - `src/`: okunabilir kaynaklar (oyun, 3D modeller, araba modeli, sesler, stil, intro).
 
