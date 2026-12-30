@@ -23,6 +23,9 @@ Ok tuşları veya WASD sürüş, H korna, U dörtlü, L far, V kamera, X el fren
 
 ## Son sürümde
 
+- Kent dokusu: 6 mimaride 24 bina, 3-12 kat, 16 cephe rengi; cam, balkon, perde ve direkler InstancedMesh ile çoğaltılır, her kopyanın yeri, boyu ve rengi ayrıdır
+- Her kasabanın kendi bina dizisi var; aynı bina son 11 parselde tekrar etmez, merkez yüksek, kenar alçaktır
+- Gece her pencere ayrı yanar; 4 çeşit sokak lambası, her kasabada biri
 - Görünen süspansiyon: gövde ve tekerler ayrı çizilir; frende dalar, gazda çöker, virajda yatar, tepede havalanır
 - El freniyle kontrollü drift (klavyede Boşluk, fren S); kamera hıza göre yumuşak izler
 - Çarpışma kutuları çizilen araçla aynı boy ve en; yandan sürtme ayrı hesaplanır; ağırlık merkezi araca göre

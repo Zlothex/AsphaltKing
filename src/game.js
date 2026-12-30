@@ -2361,6 +2361,7 @@
     }
   }
   function apt(X, Y, w, i) {
+    if (akBina(X, Y, w, i)) return;
     if (akProp("apt", Math.floor(hs(i + 3) * 6), X + (X > W / 2 ? 1 : -1) * w * 0.3, Y, w * 0.8, { lit: NF > 0.45 ? 1 : 0 })) return;
     const fl = 3 + Math.floor(hs(i + 3) * 6),
       bw = 0.55 * w,
@@ -3073,6 +3074,9 @@
     akCd = 1,
     akCx = 0,
     akRk = 1,
+    akTwn = () => null,
+    akBina = () => false,
+    akLamba = () => {},
     akOut = () => {},
     akRear = () => true,
     akNoDrop = false;
@@ -3339,12 +3343,19 @@
   function akProp(kind, v, X, Y, w, o) {
     const a = A3();
     if (!a) return false;
-    const s = kind === "house" || kind === "apt" ? (X > W / 2 ? 1 : -1) : 0,
-      p = a.prop(kind, v, s, o) || AKL[kind + s]; /* yenisi hazır olana dek aynı türün hazır modeli */
+    const s = kind === "house" || kind === "apt" || kind === "bina" ? (X > W / 2 ? 1 : -1) : 0,
+      yak = w > 26 && (kind === "bina" || kind === "house" || kind === "lamba");
+    let p = a.prop(kind, v, s, o);
+    if (!p && yak) {
+      /* yakındaki bina sıra beklemez */
+      a.frame(2, NF > 0.5);
+      p = a.prop(kind, v, s, o);
+    }
+    if (!p && kind !== "bina" && kind !== "lamba") p = AKL[kind + s]; /* yenisi hazır olana dek aynı türün hazır modeli */
     if (!p) return false;
     AKL[kind + s] = p;
     cx.__k = cv.width / W;
-    if (kind === "tree" || kind === "pine" || kind === "palm" || kind === "house" || kind === "apt") akCast(p, X, Y, w, 0.24);
+    if (kind === "tree" || kind === "pine" || kind === "palm" || kind === "house" || kind === "apt" || kind === "bina") akCast(p, X, Y, w, 0.24);
     a.put(cx, p, X, Y, w);
     return true;
   }
@@ -4251,11 +4262,12 @@
   }
   function fog() {
     if (fg < 0.02 || akGap(Math.floor(pos / SL)) === 2) return;
-    const g = cx.createLinearGradient(0, 0, 0, H * 0.86);
-    g.addColorStop(0, "rgba(205,210,220," + fg * 0.35 + ")");
-    g.addColorStop(0.5, "rgba(205,210,220," + fg * 0.9 + ")");
-    g.addColorStop(0.62, "rgba(205,210,220," + fg * 0.72 + ")");
-    g.addColorStop(1, "rgba(205,210,220,0)");
+    const g = cx.createLinearGradient(0, 0, 0, H * 0.86),
+      FC = "rgba(" + [205, 210, 220].map((v, k) => Math.round(v + ([58, 64, 80][k] - v) * Math.min(1, NF * 1.05))).join(",") + ","; /* gece sisi karanlıktır */
+    g.addColorStop(0, FC + fg * 0.35 + ")");
+    g.addColorStop(0.5, FC + fg * 0.9 + ")");
+    g.addColorStop(0.62, FC + fg * 0.72 + ")");
+    g.addColorStop(1, FC + "0)");
     cx.fillStyle = g;
     cx.fillRect(0, 0, W, H * 0.86);
   }
@@ -4394,7 +4406,7 @@
               const h = hs(i * 2 + sd * 0.5);
               if (h > 0.62) continue;
               const X = a.sx + sd * (1.4 + hs(i + sd) * 1.3) * w;
-              if (h < (akTown(i) ? 0.3 : akVil(i) ? 0.2 : 0.012)) {
+              if (h < (akTown(i) ? -1 : akVil(i) ? 0.2 : 0.012)) {
                 houseA(X, Yg, w, i, sd, nf);
               } else ((AKT = i * 3 + sd), tree(X, Yg, w, bio(i)));
             }
@@ -4427,21 +4439,7 @@
                 cx.stroke();
               }
             }
-            if (cz2 && i % 6 === 3) {
-              const X = a.sx + 1.3 * w;
-              cx.fillStyle = "#777";
-              cx.fillRect(X - 0.008 * w, Yg - 0.55 * w, 0.016 * w, 0.55 * w);
-              cx.fillRect(X - 0.09 * w, Yg - 0.56 * w, 0.1 * w, 0.012 * w);
-              if (NF > 0.3) {
-                const gr = cx.createRadialGradient(X - 0.08 * w, Yg - 0.55 * w, 1, X - 0.08 * w, Yg - 0.55 * w, w * 0.3);
-                gr.addColorStop(0, "rgba(255,244,214," + NF * 0.85 + ")");
-                gr.addColorStop(0.07, "rgba(255,226,150," + NF * 0.32 + ")");
-                gr.addColorStop(0.4, "rgba(255,226,150," + NF * 0.07 + ")");
-                gr.addColorStop(1, "rgba(255,230,150,0)");
-                cx.fillStyle = gr;
-                cx.fillRect(X - 0.38 * w, Yg - 0.85 * w, 0.6 * w, 0.6 * w);
-              }
-            }
+            if (cz2 && i % 6 === 3) akLamba(i, a, Yg, w);
             if (mod(i, 420) === 180 && akSgn(i, 6)) {
               const X = a.sx + 1.25 * w;
               cx.fillStyle = "#888";
@@ -4472,7 +4470,7 @@
               cx.fillText(["EMLAK", "OTEL", "LOKANTA", "MARKET", "TAMİRCİ"][Math.floor(hs(i + 5) * 5)], X, Yg - 0.9 * w);
             }
             if (mod(i, 110) === 60 && akTown(i) && !akNear(i)) mosque(a.sx + (hs(i) < 0.5 ? -1 : 1) * 2.4 * w, Yg, w);
-            if (cz2 && mod(i, 12) === 6 && !akNear(i)) apt(a.sx + (hs(i + 5) < 0.5 ? -1 : 1) * (1.7 + hs(i + 2) * 0.5) * w, Yg, w, i);
+            if (cz2 && mod(i, 6) === 0 && (mod(i, 12) === 0 || !akNear(i))) apt(a.sx + (mod(i, 12) === 6 ? 1 : -1) * (1.7 + hs(i + 2) * 0.4) * w, Yg, w, i);
             if (mod(i, 600) === 300) tower(a.sx - 1.9 * w, Yg, w);
             if (mod(i, 250) === 110 && akSgn(i, 2)) flag(a.sx + 1.25 * w, Yg, w);
             if (i % 8 === 0 && si < ZS - 10) for (const sd of [-1, 1]) post(a.sx + sd * 1.17 * w, Yg, w);
@@ -4608,7 +4606,7 @@
       akPlayerFx(pw, 0);
       akPart(0);
     }
-    cx.fillStyle = "rgba(0,10,30," + nf * (lightsOn || G.dataset.s ? 0.42 : 0.62) + ")";
+    cx.fillStyle = "rgba(0,10,30," + nf * (lightsOn || G.dataset.s ? 0.16 : 0.4) + ")";
     cx.fillRect(0, 0, W, H);
     headlights(pw);
     emFx();
@@ -15223,7 +15221,7 @@
           fgT -= dt;
           if (fgT <= 0) {
             fgT = 100 + Math.random() * 120;
-            if ((NF > 0.3 || Math.random() < 0.35) && ZRW.fg < 0.3 && rn < 0.4) {
+            if (Math.random() < 0.3 && ZRW.fg < 0.3 && rn < 0.4) {
               ZRW.fg = 0.9;
               ZRW.n = "Yoğun sis";
               ZRW.t = 50 + Math.random() * 30;
@@ -26800,6 +26798,11 @@
       fresh();
       return TW1.some((t) => i >= t.a && i < t.b);
     };
+    akTwn = (i) => {
+      if (!route) return null;
+      fresh();
+      return TW1.find((t) => i >= t.a && i < t.b) || null;
+    };
     akVil = (i) => hs(Math.floor(i / 170) + 611) > 0.78;
     /* her tabelanın önemi var; yakında daha önemlisi varsa küçüğü dikilmez */
     const prio = (j) => {
@@ -28597,6 +28600,111 @@
     /* oyunda artık yeri olmayan başarımlar */
     const OLD = /^(a4|a8|b[1-9]|b1[0-2]|b1[5-9]|b20|b24|b27)$/;
     for (let i = AC.length - 1; i >= 0; i--) if (OLD.test(AC[i].id)) AC.splice(i, 1);
+  }
+  /* ===== v31: kent dokusu. Her kasabanın kendi bina dizisi ve kendi lamba türü var ===== */
+  {
+    let RK = null; /* 24 tip, kısadan uzuna */
+    const plan = (T) => {
+      if (T.pl) return T.pl;
+      const a = A3();
+      if (!a) return null;
+      if (!RK) RK = Array.from({ length: 24 }, (_, v) => v).sort((p, q) => a.binaS(p).H - a.binaS(q).H);
+      const n = Math.ceil((T.b - T.a) / 6) + 2,
+        big = T.c === route.from || T.c === route.to,
+        L = [];
+      /* merkez yüksek, kenar alçak; aynı tip son 11 parselde tekrar etmez */
+      for (let k = 0; k < n; k++) {
+        const u = 1 - Math.abs((k / n) * 2 - 1),
+          want = (big ? 4 + u * 17 : 1 + u * 11) + (hs(T.a * 3 + k * 17) - 0.5) * 11;
+        let b = -1,
+          bd = 99;
+        for (let r = 0; r < 24; r++) {
+          if (L.slice(-11).includes(RK[r])) continue;
+          /* yan yana aynı mimari de gelmesin */
+          const t = RK[r] % 6,
+            d = Math.abs(r - want) + (L.length && L[L.length - 1] % 6 === t ? 6 : 0) + (L.length > 1 && L[L.length - 2] % 6 === t ? 6 : 0);
+          if (d < bd) ((bd = d), (b = RK[r]));
+        }
+        L.push(b);
+      }
+      return (T.pl = L);
+    };
+    const at = (i) => {
+      const T = akTwn(i),
+        L = T && plan(T);
+      return L ? L[Math.floor((i - T.a) / 6)] : -1;
+    };
+    const lit = () => (NF > 0.42 ? 1 : 0);
+    akBina = (X, Y, w, i) => {
+      const v = at(i);
+      if (v < 0) return false;
+      if (hs(i + 41) < 0.16) {
+        /* arada tek katlı ev ya da boş arsa: binayla iç içe girmez */
+        if (hs(i + 43) < 0.7) houseA(X - (X > W / 2 ? 1 : -1) * w * 0.05, Y, w, i, X > W / 2 ? 1 : -1, NF);
+        return true;
+      }
+      const a = A3(),
+        S = a.binaS(v);
+      akProp("bina", v, X + (X > W / 2 ? 1 : -1) * w * 0.3, Y, w * 0.114 * S.W, { lit: lit() });
+      return true;
+    };
+    /* ışık halesi bir kez çizilir, sonra kopyalanır */
+    let GL = null;
+    const glow = (x, y, rx, ry, al) => {
+      if (!GL) {
+        GL = document.createElement("canvas");
+        GL.width = GL.height = 96;
+        const q = GL.getContext("2d"),
+          g = q.createRadialGradient(48, 48, 1, 48, 48, 48);
+        g.addColorStop(0, "rgba(255,240,205,1)");
+        g.addColorStop(0.12, "rgba(255,220,150,.42)");
+        g.addColorStop(0.45, "rgba(255,210,130,.12)");
+        g.addColorStop(1, "rgba(255,200,120,0)");
+        q.fillStyle = g;
+        q.fillRect(0, 0, 96, 96);
+      }
+      cx.globalAlpha = al;
+      cx.drawImage(GL, x - rx, y - ry, rx * 2, ry * 2);
+    };
+    const HD = [[[-1.95, 7.6]], [[-0.8, 4.72], [0.8, 4.72]], [[-2.1, 8], [2.1, 8]], [[-1.7, 6.95]]];
+    akLamba = (i, a, Yg, w) => {
+      const T = akTwn(i);
+      if (!T || w < 7) return;
+      const t = Math.floor(hs(T.a + 7) * 4),
+        far = t !== 1 && mod(i, 12) !== 3;
+      if (far) return; /* yüksek direkler seyrek, fenerler sık */
+      if (t !== 2 && akNear(i)) return;
+      const X = a.sx + (t === 2 ? -1.13 : 1.27) * w,
+        u = w * 0.1,
+        on = lit() && hs(i + 19) < 0.93; /* arada bir ampul patlaktır */
+      akProp("lamba", t, X, Yg, u, { s: -1, on: on ? 1 : 0 });
+      if (on && !X2.low) {
+        cx.save();
+        cx.globalCompositeOperation = "lighter";
+        for (const [x, y] of HD[t]) {
+          glow(X + x * u, Yg - y * u, u * 2.6, u * 2.6, NF * 0.9);
+          glow(X + x * u * 1.5, Yg, u * 5, u * 1.1, NF * 0.42);
+        }
+        cx.restore();
+      }
+    };
+    /* kasabaya varmadan binalar tek tek hazırlanır: yakında birden belirmez */
+    setInterval(() => {
+      try {
+        const a = A3();
+        if (!a || !play || !route || fy) return;
+        const b = Math.floor(pos / SL);
+        for (let i = Math.ceil((b + 60) / 6) * 6; i < b + 420; i += 6) {
+          const v = at(i);
+          if (v < 0 || hs(i + 41) < 0.16) continue;
+          a.frame(1, NF > 0.5);
+          const n = a.stats().spr;
+          a.prop("bina", v, mod(i, 12) === 6 ? 1 : -1, { lit: lit() });
+          if (a.stats().spr !== n) return;
+        }
+      } catch (e) {}
+    }, 220);
+    window.__kent = { at, T: akTwn };
   }
 
   let last = 0;
