@@ -1981,6 +1981,7 @@
   }
   function tick() {
     if (!au || muted) return;
+    if (window.__rs && __rs("tick")) return;
     try {
       const o = au.createOscillator(),
         g = au.createGain();
@@ -3015,6 +3016,10 @@
     akBreak = null,
     akGarage = null,
     akV6 = null,
+    akTow = null,
+    akSpare = null,
+    akBuy = null,
+    akGame = null,
     akFlt = () => false,
     akFltName = () => "",
     akFix = null,
@@ -7956,7 +7961,7 @@
       }
     }
     cx.restore();
-    if (au && !muted && tt > flyNext) {
+    if (au && !muted && !window.AKSND && tt > flyNext) {
       flyNext = tt + 1.2 + Math.random() * 1.5;
       try {
         const t = au.currentTime,
@@ -8586,7 +8591,8 @@
     const f = ty ? sirF(ty, tt) * (1 + X10.dop * 0.07) : 800;
     X10.o.frequency.setTargetAtTime(f, now, ty === "ambulance" ? 0.008 : 0.03);
     X10.o2.frequency.setTargetAtTime(f * 0.5, now, 0.03);
-    X10.sg.gain.setTargetAtTime(vol, now, 0.08);
+    window.AKSND && window.__sir && __sir(vol, 1 + X10.dop * 0.07);
+    X10.sg.gain.setTargetAtTime(window.AKSND ? 0 : vol, now, 0.08);
     X10.f.frequency.setTargetAtTime(fl, now, 0.1);
     if (X10.pan) X10.pan.pan.setTargetAtTime(pn, now, 0.1);
   }
@@ -19315,6 +19321,7 @@
         const L = [];
         if (window.__akCity && !foot) L.push([Lz("Şehir içi 70 km/sa", "City limit 70 km/h"), !akFlt("gauge") && (speed / MS) * 120 > 84 ? "r" : ""]);
         if (akFltName()) L.push([akFltName(), "r"]);
+        if (lost.length) L.push([Lz("Eksik parça: ", "Missing: ") + T(PARTS[lost[0]][0]) + (lost.length > 1 ? " +" + (lost.length - 1) : ""), "r"]);
         if (akFuelShow() < 0.2) L.push([Lz("Yakıt az", "Low fuel"), "r"]);
         if (flat) L.push([Lz("Lastik patlak", "Flat tyre"), "r"]);
         else if (dmg > 25) L.push([Lz("Hasar %", "Damage ") + Math.round(dmg) + (LANG === "en" ? "%" : ""), dmg > 60 ? "r" : "y"]);
@@ -19934,7 +19941,7 @@
           au.decodeAudioData(
             u.buffer,
             (b) => {
-              B[k] = /^(engine|rain|wind|birds|city|waves|stream)$/.test(k) ? seam(b) : b;
+              B[k] = /^(engine|engine2|siren|rain|wind|birds|city|waves|stream)$/.test(k) ? seam(b) : b;
             },
             () => {},
           );
@@ -19943,6 +19950,11 @@
     };
     const vol = () => (muted ? 0 : (X2.aud && X2.aud.fx != null ? X2.aud.fx : 1));
     const sfx = (k, v, r) => {
+      /* ince tıkırtılar için alet sesi */
+      if (k === "impact" && r >= 1.4 && B.tool) {
+        k = "tool";
+        r = 0.75 + (r - 1.4) * 0.3;
+      }
       if (!au || !B[k] || !vol()) return false;
       try {
         const s = au.createBufferSource(),
@@ -19978,10 +19990,10 @@
     };
     /* motor: gerçek kayıt, egzoza göre süzgeç, doyum ve ikinci katman */
     const EX = [
-      { r: 0.74, lp: 2600, d: 0, f: 160, pk: 0, g: 1, s: 0 },
-      { r: 0.76, lp: 4400, d: 2.2, f: 190, pk: 6, g: 0.95, s: 0 },
-      { r: 0.7, lp: 7000, d: 7, f: 130, pk: 9, g: 0.8, s: 0.25 },
-      { r: 0.55, lp: 2900, d: 4, f: 95, pk: 11, g: 0.85, s: 0.8 },
+      { r: 0.95, lp: 3000, d: 0.4, f: 150, pk: 3, g: 1.5, s: 0.55, k2: 0.95 },
+      { r: 1, lp: 4600, d: 2.2, f: 180, pk: 6, g: 1.15, s: 0.9, k2: 1 },
+      { r: 0.95, lp: 7000, d: 6, f: 130, pk: 8, g: 0.85, s: 1.3, k2: 0.9 },
+      { r: 0.8, lp: 3000, d: 4, f: 85, pk: 10, g: 0.95, s: 1.9, k2: 0.62 },
     ];
     let EN = null;
     const curve = (d) => {
@@ -20000,7 +20012,8 @@
         pk = au.createBiquadFilter(),
         lp = au.createBiquadFilter(),
         g = au.createGain();
-      s.buffer = s2.buffer = B.engine;
+      s.buffer = B.engine;
+      s2.buffer = B.engine2 || B.engine;
       s.loop = s2.loop = true;
       pk.type = "peaking";
       pk.Q.value = 0.9;
@@ -20014,7 +20027,7 @@
       lp.connect(g);
       g.connect(au.destination);
       s.start();
-      s2.start(0, B.engine.duration * 0.37);
+      s2.start();
       return { s, s2, g2, ws, pk, lp, g, k: -1 };
     };
     const drv = (r, v, q) => {
@@ -20033,12 +20046,12 @@
       EN.g.gain.setTargetAtTime(v * E.g * vol(), t, 0.08);
       const w = E.r * (0.7 + r * 1.1);
       EN.s.playbackRate.setTargetAtTime(w, t, 0.05);
-      EN.s2.playbackRate.setTargetAtTime(w * 0.502, t, 0.05);
+      EN.s2.playbackRate.setTargetAtTime(E.k2 * (0.75 + r * 1.35), t, 0.05);
       EN.lp.frequency.setTargetAtTime(E.lp * (0.45 + r * 0.9) * (q || 1), t, 0.08);
     };
     const pop = () => {
       const n = 2 + ((Math.random() * 3) | 0);
-      for (let i = 0; i < n; i++) setTimeout(() => sfx("impact", 0.28 + Math.random() * 0.25, 2.1 + Math.random() * 0.8), i * (70 + Math.random() * 60));
+      for (let i = 0; i < n; i++) setTimeout(() => sfx("boom", 0.3 + Math.random() * 0.3, 1.5 + Math.random() * 0.6), i * (70 + Math.random() * 60));
     };
     let demoT = 0;
     const HN = [[1], [0.74], [1, 1.26], [1, 1.26, 1.5, 1.26, 1.5, 2]];
@@ -20068,12 +20081,14 @@
         setTimeout(() => horn(0), 650);
       },
     };
+    window.__sir = (v, r) => loop("siren", v * 2.6, r);
     window.__rs = (k, v) => {
       if (!B.skid) return false;
       if (k === "skid") sfx("skid", 0.3 + 0.4 * (v || 0.5), 0.95 + Math.random() * 0.1);
       else if (k === "shift") sfx("impact", 0.1, 2.4);
       else if (k === "coin") sfx("coins", 0.55);
       else if (k === "win") sfx("applause", 0.35);
+      else if (k === "tick") sfx("tool", 0.1, 1.9);
       else if (k === "click") sfx("impact", 0.09, 3);
       else if (k === "whoosh") {
         const s = au.createBufferSource(),
@@ -20128,8 +20143,8 @@
             const s = au.createBufferSource();
             s.buffer = B.horn;
             s.loop = true;
-            s.loopStart = 0.18;
-            s.loopEnd = 0.52;
+            s.loopStart = 0.35;
+            s.loopEnd = 1.35;
             s.playbackRate.value = (r || 1) * 1.05;
             if (q === 3) for (let i = 0; i < 24; i++) s.playbackRate.setValueAtTime(N1[i % 6] * 0.95, t + i * 0.13);
             s.connect(hs0[1]);
@@ -20215,7 +20230,7 @@
       if (DSC[route.to]) L.push({ i: s + Math.round(route.len / SL) - 120, c: route.to });
       return (route._ak = L);
     };
-    akNear = (i) => spots().some((q) => (i > q.i - 46 && i < q.i + 7) || (q.c === route.from && i > q.i + 112 && i < q.i + 134)) || (typeof zSignI === "number" && i > zSignI - 14 && i < zSignI + 4) || (i % 800 > 314 && i % 800 < 334);
+    akNear = (i) => spots().some((q) => (i > q.i - 46 && i < q.i + 7) || (q.c === route.from && i > q.i + 112 && i < q.i + 134)) || (typeof zSignI === "number" && i > zSignI - 14 && i < zSignI + 4) || (i % 800 > 314 && i % 800 < 334) || (((i - 300) % 460) + 460) % 460 > 446 || (((i - 300) % 460) + 460) % 460 < 5;
     const near = (r) => {
       const p = pos / SL;
       return spots().find((q) => Math.abs(q.i - p - 1) < r) || null;
@@ -20632,12 +20647,14 @@
             akFlag(cx, [x, y + H * 0.012], [x, y + H * 0.012 + H * 0.1], [x + s * H * 0.14, y + H * 0.02], Math.min(1, speed / MS), tt, s);
           }
         mirDraw(W / 2 - W * 0.105, H * 0.065, W * 0.21, H * 0.1, 1);
-        mirDraw(W * 0.105, H * 0.41, W * 0.085, H * 0.17, -1);
+        if (!lost.includes("mirror")) mirDraw(W * 0.105, H * 0.41, W * 0.085, H * 0.17, -1);
         mirDraw(W * 0.81, H * 0.41, W * 0.085, H * 0.17, 1);
         /* gösterge ekranı */
         const X = W / 2,
           Y = H * 0.855,
           u = H * 0.01;
+        if (ct === "emektar") retroDials(X, Y, u, k);
+        else {
         const arc = (x, p, c) => {
           cx.lineWidth = u * 1.5;
           cx.lineCap = "round";
@@ -20681,6 +20698,7 @@
           cx.fill(AKI2[q[0]]);
           cx.restore();
         });
+        }
         navDraw3();
         /* kollar + direksiyon */
         const R = H * (ct === "bus" ? 0.38 : 0.345),
@@ -20711,6 +20729,134 @@
         cx.restore();
       };
     }
+    /* retro kadranlar: krem rakamlı siyah kadran, kırmızı ibre */
+    const DC = {};
+    const face = (id, r, draw) => {
+      const q = Math.round(r * 2 * Math.min(3, (devicePixelRatio || 1) * 1.5)),
+        k = id + q;
+      if (DC[k]) return DC[k];
+      const c = document.createElement("canvas");
+      c.width = c.height = q;
+      const x = c.getContext("2d");
+      x.scale(q / 200, q / 200);
+      x.translate(100, 100);
+      const g = x.createRadialGradient(-20, -30, 10, 0, 0, 100);
+      g.addColorStop(0, "#2a2521");
+      g.addColorStop(1, "#0e0c0b");
+      x.fillStyle = g;
+      x.beginPath();
+      x.arc(0, 0, 99, 0, 6.3);
+      x.fill();
+      x.fillStyle = x.strokeStyle = "#efe3c2";
+      x.textAlign = "center";
+      x.textBaseline = "middle";
+      draw(x);
+      return (DC[k] = c);
+    };
+    const A0 = 2.36,
+      A1 = 4.7;
+    const ticks = (x, n, big, lab, sz, col) => {
+      for (let i = 0; i <= n; i++) {
+        const a = A0 + (i / n) * A1,
+          b = i % big === 0;
+        x.lineWidth = b ? 4.5 : 2;
+        x.strokeStyle = col && col(i / n) ? "#e0402c" : "#efe3c2";
+        x.beginPath();
+        x.moveTo(Math.cos(a) * 92, Math.sin(a) * 92);
+        x.lineTo(Math.cos(a) * (b ? 76 : 83), Math.sin(a) * (b ? 76 : 83));
+        x.stroke();
+        if (b && lab) {
+          x.font = "700 " + sz + "px AK,Arial,sans-serif";
+          x.fillText(lab(i), Math.cos(a) * 59, Math.sin(a) * 59);
+        }
+      }
+    };
+    const needle = (x, y, r, p, sh) => {
+      const a = A0 + Math.max(-0.02, Math.min(1.03, p)) * A1 + (sh || 0);
+      cx.save();
+      cx.translate(x, y);
+      cx.rotate(a);
+      cx.fillStyle = "rgba(0,0,0,.4)";
+      cx.fillRect(-r * 0.16, r * 0.03, r * 0.98, r * 0.04);
+      cx.fillStyle = "#e8402a";
+      cx.beginPath();
+      cx.moveTo(-r * 0.2, -r * 0.04);
+      cx.lineTo(r * 0.82, -r * 0.014);
+      cx.lineTo(r * 0.82, r * 0.014);
+      cx.lineTo(-r * 0.2, r * 0.04);
+      cx.fill();
+      cx.restore();
+      cx.fillStyle = "#17120f";
+      cx.beginPath();
+      cx.arc(x, y, r * 0.13, 0, 6.3);
+      cx.fill();
+      cx.fillStyle = "#cfd3d6";
+      cx.beginPath();
+      cx.arc(x - r * 0.02, y - r * 0.02, r * 0.06, 0, 6.3);
+      cx.fill();
+    };
+    let fz = 0;
+    const retroDials = (X, Y, u, k) => {
+      const r0 = u * 7.3,
+        r1 = u * 6.1,
+        x1 = X - u * 15.5,
+        x2 = X + u * 15.5,
+        nt = NF > 0.35 && lightsOn,
+        img = (f, x, r) => cx.drawImage(f, x - r, Y - r, r * 2, r * 2),
+        bad = akFlt("gauge");
+      img(face("spd", r0, (x) => { ticks(x, 32, 4, (i) => i * 5, 23); x.font = "500 14px AK,Arial,sans-serif"; x.fillText(Lz("km/sa", "km/h"), 0, -26); }), X, r0);
+      img(face("rpm", r1, (x) => { ticks(x, 24, 4, (i) => i / 4, 28, (p) => p > 0.82); x.font = "500 15px AK,Arial,sans-serif"; x.fillText("x1000", 0, -27); }), x1, r1);
+      img(face("fue", r1, (x) => { ticks(x, 8, 4, (i) => ["0", "1/2", "1/1"][i / 4], 27, (p) => p < 0.2); }), x2, r1);
+      if (!bad) fz = k;
+      /* kilometre sayacı */
+      const od = String(Math.floor((ST.km || 0) + 84120) % 1000000).padStart(6, "0"),
+        dw = r0 * 0.155;
+      cx.textAlign = "center";
+      cx.textBaseline = "middle";
+      cx.font = "700 " + dw * 1.35 + "px AK,Arial,sans-serif";
+      for (let i = 0; i < 6; i++) {
+        const x = X + (i - 2.5) * dw * 1.08;
+        cx.fillStyle = i === 5 ? "#e9dfc4" : "#0a0908";
+        cx.fillRect(x - dw * 0.5, Y + r0 * 0.33, dw, dw * 1.5);
+        cx.fillStyle = i === 5 ? "#b3201a" : "#f3ead0";
+        cx.fillText(od[i], x, Y + r0 * 0.33 + dw * 0.8);
+      }
+      needle(X, Y, r0, bad ? 0 : fz / 160, bad ? Math.random() * 0.05 : speed > 0 ? Math.sin(tt * 23) * 0.006 : 0);
+      needle(x1, Y, r1, ((engOn ? 0.8 : 0) + ZQ.rpm * 5) / 6, 0);
+      needle(x2, Y, r1, akFuelShow(), Math.sin(tt * 1.3) * 0.012);
+      if (nt) {
+        cx.globalCompositeOperation = "lighter";
+        cx.globalAlpha = 0.28;
+        for (const [x, r] of [[X, r0], [x1, r1], [x2, r1]]) cx.drawImage(akGlow("255,176,84"), x - r * 1.05, Y - r * 1.05, r * 2.1, r * 2.1);
+        cx.globalAlpha = 1;
+        cx.globalCompositeOperation = "source-over";
+      }
+      /* uyarı lambaları */
+      [
+        [lightsOn, "#4f9dff"],
+        [ZQ.hb, "#ff4a3a"],
+        [!!X2.flt || dmg > 40 || ZQ.temp > 0.8, "#ffae2b"],
+        [hazard && blink, "#3fd36b"],
+      ].forEach((q, i) => {
+        const x = X + (i < 2 ? -1 : 1) * u * 8.1,
+          y = Y + (i % 2 ? 1 : -1) * u * 2.4;
+        cx.fillStyle = q[0] ? q[1] : "#2b2623";
+        cx.beginPath();
+        cx.arc(x, y, u * 0.72, 0, 6.3);
+        cx.fill();
+        if (q[0]) cx.drawImage(akGlow("255,220,170"), x - u * 1.6, y - u * 1.6, u * 3.2, u * 3.2);
+      });
+      /* cam yansıması */
+      cx.fillStyle = "rgba(255,255,255,.07)";
+      for (const [x, r] of [[X, r0], [x1, r1], [x2, r1]]) {
+        cx.beginPath();
+        cx.ellipse(x - r * 0.15, Y - r * 0.42, r * 0.72, r * 0.36, -0.25, 0, 6.3);
+        cx.fill();
+      }
+      cx.fillStyle = "#e9dfc4";
+      cx.font = "700 " + u * 2.6 + "px AK,Arial,sans-serif";
+      cx.fillText(rev ? "R" : String(ZQ.gear), x1, Y + r1 * 0.62);
+    };
     const akShade = (h, f) => {
       const n = parseInt(String(h || "#3a6fb0").slice(1), 16);
       return "rgb(" + [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v * f * (1 - NF * 0.5))).join(",") + ")";
@@ -20896,10 +21042,10 @@
     let key = "",
       str = "";
     akMod = () => {
-      const k = [MD.w, MD.r, MD.b, MD.s, MD.k, MD.t, MD.h, MD.f, MD.e, X2.pl].join();
+      const k = [MD.w, MD.r, MD.b, MD.s, MD.k, MD.t, MD.h, MD.f, MD.e, X2.pl, lost].join();
       if (k !== key) {
         key = k;
-        str = JSON.stringify({ w: MD.w | 0, r: MD.r | 0, b: MD.b | 0, s: MD.s | 0, k: MD.k | 0, t: MD.t | 0, h: MD.h | 0, f: MD.f ? 0 : 1, e: MD.e | 0, p: X2.pl || "34 QS 124" });
+        str = JSON.stringify({ w: MD.w | 0, r: MD.r | 0, b: MD.b | 0, s: MD.s | 0, k: MD.k | 0, t: MD.t | 0, h: MD.h | 0, f: MD.f ? 0 : 1, e: MD.e | 0, p: X2.pl || "34 QS 124", x: lost.join() });
       }
       return str;
     };
@@ -21041,7 +21187,8 @@
       if (c === 0) h = '<div class="ak-md"><b>' + Lz("Renk", "Colour") + "</b><p>" + COL.map((q) => '<button class="cl' + (own.emektar.c === q ? " on" : "") + '" data-c="' + q + '" aria-label="' + q + '" style="--c:' + q + '"></button>').join("") + "</p></div>" + rows(P);
       else if (c === 1)
         h =
-          (akFltName() ? '<div class="ak-up"><b>' + akFltName() + "</b><em>" + Lz("arızalı", "faulty") + '</em><button data-fx="1"' + (money < 150 ? " disabled" : "") + ">" + "150 ₺</button></div>" : "") +
+          (akFltName() && !X2.dead ? '<div class="ak-up"><b>' + akFltName() + "</b><em>" + Lz("arızalı", "faulty") + '</em><button data-fx="1"' + (money < 150 ? " disabled" : "") + ">" + "150 ₺</button></div>" : "") +
+          (akSpare ? akSpare() : "") +
           up
           .map(([n, g, k, t], i) => {
             const l = g()[k] || 0;
@@ -21072,7 +21219,9 @@
         } else if (d.fx) {
           if (money < 150) return;
           money -= 150;
-          akFix();
+          akFix("all");
+        } else if (d.sp) {
+          akBuy(d.sp);
         } else if (d.md) {
           if (!pick1(d.md, +d.i, [...P, ...SN].find((q) => q[0] === d.md)[2][+d.i][1])) return;
           if (d.md === "e" && window.__sfx) window.__sfx.demo();
@@ -21129,14 +21278,19 @@
         steer: [["Direksiyon sağa çekiyor", "Pulls to the right"], ["Rot ayarı bozuldu, araba sağa çekiyor", "Alignment is off, the car pulls right"]],
         horn: [["Korna çalmıyor", "Horn dead"], ["Kornanın sigortası attı", "The horn fuse blew"]],
       };
-    akFlt = (k) => X2.flt === k && !foot;
-    akFltName = () => (X2.flt && F[X2.flt] ? Lz(F[X2.flt][0][0], F[X2.flt][0][1]) : "");
-    if (X2.flt && !F[X2.flt]) X2.flt = "";
+    /* aynı anda birden çok arıza olabilir; X2.flt ilkidir */
+    X2.fl = (X2.fl || []).filter((k) => F[k]);
+    const syn = () => {
+      X2.flt = X2.fl[0] || "";
+    };
+    syn();
+    const nm = (k) => Lz(F[k][0][0], F[k][0][1]);
+    akFlt = (k) => X2.fl.includes(k) && !foot;
+    akFltName = () => (X2.dead ? Lz("Araba çalışmıyor", "Car won't run") : X2.flt ? nm(X2.flt) + (X2.fl.length > 1 ? " +" + (X2.fl.length - 1) : "") : "");
     const nxt = () => 130 + Math.random() * 150;
     let left2 = X2.fltK || nxt() * 0.8,
       last2 = "",
       fuel0 = 0.6,
-      fixT = 0,
       camT = 0,
       over = 0;
     const brk = (k) => {
@@ -21146,22 +21300,25 @@
         k = hot.length && Math.random() < 0.6 ? pick(hot) : pick(L);
         if (window.__akCity && Math.random() < 0.4 && last2 !== "gauge") k = "gauge";
       }
-      X2.flt = last2 = k;
+      last2 = k;
+      if (!X2.fl.includes(k)) X2.fl.push(k);
+      syn();
       fuel0 = Math.max(0.35, fuel / TANK);
       if (window.__sfx) window.__sfx.sfx("impact", 0.35, 1.5);
       toast("⚠ " + Lz(F[k][1][0], F[k][1][1]));
       sx2();
     };
     akBrk = brk;
+    /* m: "all" hepsi, yoksa yalnız ilk arıza */
     const fixed = (m) => {
-      if (X2.flt === "lamp" && NF > 0.35) lightsOn = true;
-      X2.flt = "";
+      if (NF > 0.35) lightsOn = true;
+      X2.fl = m === "all" ? [] : X2.fl.slice(1);
+      syn();
       left2 = nxt();
-      fixT = 0;
       sx2();
       save();
       if (window.__sfx) window.__sfx.sfx("keys", 0.5);
-      toast("✅ " + (m || Lz("Onarıldı, yola devam", "Fixed, off you go")));
+      toast("✅ " + (X2.fl.length ? Lz("Onarıldı. Sırada: ", "Fixed. Next: ") + nm(X2.flt) : Lz("Onarıldı, yola devam", "Fixed, off you go")));
     };
     akFix = fixed;
     akFuelShow = () => (akFlt("fuel") ? fuel0 : fuel / TANK);
@@ -21179,7 +21336,11 @@
           X2.fltK = Math.max(1, Math.round(left2));
           if (left2 <= 0 && speed > MS * 0.3) brk();
         }
-        const k = X2.flt;
+        const has = akFlt;
+        if (X2.dead) {
+          engOn = false;
+          speed = Math.max(0, speed - MS * 0.6 * dt);
+        }
         /* dörtlüler yanıyorsa arkadan gelen yavaşlar ve şerit değiştirir */
         if (hazard && speed < MS * 0.35)
           for (const c of cars)
@@ -21187,10 +21348,10 @@
               c.v = Math.max(speed, c.v - MS * 0.5 * dt);
               if (pos - c.z < SL * 12) c.x += (c.x < 0.5 ? 0.12 : -0.12) * dt * (Math.abs(c.x - 0.54) < 0.2 ? 1 : 0.4);
             }
-        if (k === "brake" && keys.dn && speed < v0) speed = v0 - (v0 - speed) * 0.45;
-        const cap = k === "rad" ? 70 : k === "gear" ? 85 : 0;
+        if (has("brake") && keys.dn && speed < v0) speed = v0 - (v0 - speed) * 0.45;
+        const cap = has("rad") ? 70 : has("gear") ? 85 : 0;
         if (cap && speed > (cap / 120) * MS) speed = Math.max((cap / 120) * MS, Math.min(speed, v0) - MS * 0.18 * dt);
-        if (k === "steer") px += dt * 0.055 * Math.min(1, speed / MS);
+        if (has("steer")) px += dt * 0.055 * Math.min(1, speed / MS);
         /* şehir içi hız kontrolü */
         const kmh = (speed / MS) * 120;
         camT -= dt;
@@ -21202,7 +21363,7 @@
           money = Math.max(0, money - f);
           ST.fines++;
           flash = 0.3;
-          toast("📸 " + (k === "gauge" ? Lz("Göstergen bozuktu, ", "Your gauge was dead, you did ") : Lz("Şehir içi radar: ", "City speed camera: ")) + Math.round(kmh) + Lz(" ile geçtin −", " km/h −") + f + " ₺");
+          toast("📸 " + (has("gauge") ? Lz("Göstergen bozuktu, ", "Your gauge was dead, you did ") : Lz("Şehir içi radar: ", "City speed camera: ")) + Math.round(kmh) + Lz(" ile geçtin −", " km/h −") + f + " ₺");
         }
       };
     }
@@ -21228,10 +21389,14 @@
     b.hidden = true;
     document.getElementById("ak").appendChild(b);
     b.onclick = () => {
-      if (!X2.flt || fixT) return;
-      speed = 0;
-      fixT = 6;
-      if (window.__sfx) window.__sfx.sfx("trunk", 0.6);
+      if (X2.dead) return akTow();
+      if (X2.flt) akGame(X2.flt);
+    };
+    akBreak = () => {
+      dmg = 70;
+      X2.dead = 1;
+      toast(Lz("Araba tamamen bozuldu. Yol yardım çağır", "The car is dead. Call roadside help"));
+      save();
     };
     let t0 = performance.now();
     setInterval(() => {
@@ -21239,23 +21404,658 @@
         const n = performance.now(),
           dt = Math.min(0.3, (n - t0) / 1000),
           lv = play && !G.dataset.s && !fy && !foot,
-          k = lv ? X2.flt : "";
+          has = (q) => lv && akFlt(q);
         t0 = n;
-        if (k === "lamp" && NF > 0.3) lightsOn = Math.sin(tt * 1.7) + Math.sin(tt * 4.3) > -0.35;
-        wet.style.opacity = k === "wiper" ? Math.min(0.72, Math.max(rn, sn)) : 0;
-        if (k === "rad" && speed > MS * 0.1 && Math.random() < 0.5) akEmit("smoke", W / 2 + (Math.random() - 0.5) * W * 0.05, H * 0.72, W * 0.12, 0.5);
+        if (has("lamp") && NF > 0.3) lightsOn = Math.sin(tt * 1.7) + Math.sin(tt * 4.3) > -0.35;
+        wet.style.opacity = has("wiper") ? Math.min(0.72, Math.max(rn, sn)) : 0;
+        if (has("rad") && speed > MS * 0.1 && Math.random() < 0.5) akEmit("smoke", W / 2 + (Math.random() - 0.5) * W * 0.05, H * 0.72, W * 0.12, 0.5);
         const near0 = document.querySelector("#ak .ak-do:not(.ak-fx)");
-        b.hidden = !k || (speed > MS * 0.03 && !fixT) || !(near0 && near0.hidden);
-        if (fixT) {
-          if (!lv || speed > MS * 0.05) fixT = 0;
-          else {
-            fixT -= dt;
-            if (fixT <= 0) fixed();
-          }
-        }
-        if (!b.hidden) stx(b, fixT ? Lz("Onarılıyor ", "Repairing ") + Math.ceil(fixT) : Lz("Arızayı onar", "Fix the fault"));
+        b.hidden = !lv || (!X2.flt && !X2.dead) || speed > MS * 0.03 || !(near0 && near0.hidden);
+        if (!b.hidden) stx(b, X2.dead ? Lz("Yol yardım çağır", "Call roadside help") : Lz("Arızayı onar", "Fix the fault"));
       } catch (e) {}
     }, 100);
+  }
+
+  /* ===== v80: kendin tamir et mini oyunu ve yol yardım sahnesi ===== */
+  {
+    const Lz = (a, b) => (LANG === "en" ? b : a),
+      nf0 = (n) => Math.round(n).toLocaleString("tr-TR"),
+      S = (k, v, r) => window.__sfx && window.__sfx.sfx(k, v, r),
+      SH = { gauge: ["hız göstergesi", "speedometer"], fuel: ["yakıt göstergesi", "fuel gauge"], nav: ["navigasyon", "navigation"], lamp: ["farlar", "headlights"], wiper: ["silecek", "wipers"], horn: ["korna", "horn"], brake: ["frenler", "brakes"], rad: ["radyatör", "radiator"], gear: ["vites", "gearbox"], steer: ["direksiyon", "steering"] },
+      nmS = (k) => Lz(SH[k][0], SH[k][1]),
+      ELE = ["gauge", "fuel", "nav", "lamp", "wiper", "horn"];
+    const box = document.createElement("div");
+    box.id = "ak-mg";
+    box.hidden = true;
+    G.appendChild(box);
+    const on = () => {
+      box.hidden = false;
+      G.classList.add("ak-m");
+      play = false;
+      speed = 0;
+      for (const k in keys) keys[k] = 0;
+    };
+    const off = () => {
+      box.hidden = true;
+      box.innerHTML = "";
+      G.classList.remove("ak-m");
+      tBase = null;
+      play = true;
+    };
+    const say = (t) => {
+      const p = box.querySelector(".mg-s");
+      if (p) p.textContent = t;
+    };
+
+    /* ---------- mini oyun ---------- */
+    /* op: hurdadan parça sökerken başlık ve sonuç işleri */
+    akGame = (k, op) => {
+      on();
+      let bad = 0,
+        end = false,
+        raf = 0;
+      const ele = ELE.includes(k);
+      box.innerHTML =
+        '<div class="mg"><header><b>' + (op ? "" : Lz("Tamir: ", "Repair: ")) + (op ? op.t : nmS(k)) + '</b><span class="mg-h"><i></i><i></i><i></i></span><button data-x>' + Lz("Vazgeç", "Leave") + '</button></header><div class="mg-b"></div><p class="mg-s"></p></div>';
+      const B = box.querySelector(".mg-b");
+      const close = () => {
+        cancelAnimationFrame(raf);
+        off();
+      };
+      box.querySelector("[data-x]").onclick = () => !end && close();
+      const wrong = (t) => {
+        bad++;
+        box.querySelectorAll(".mg-h i").forEach((e, i) => e.classList.toggle("x", i < bad));
+        const m = box.querySelector(".mg");
+        m.classList.remove("sh");
+        void m.offsetWidth;
+        m.classList.add("sh");
+        S("impact", 0.6, 1.7);
+        if (op) {
+          if (bad < 2) return say(t + Lz(" Bir daha olursa parça elinde kalır.", " Once more and the part breaks."));
+          end = true;
+          say(Lz("Parça kırıldı, bu hurdadan bir şey çıkmaz.", "The part broke, nothing left here."));
+          setTimeout(() => {
+            close();
+            op.no();
+          }, 1700);
+          return;
+        }
+        if (bad >= 3) {
+          end = true;
+          say(Lz("Bu sefer tamamen bozdun. Araba artık çalışmıyor.", "Now you've really broken it. The car won't run."));
+          X2.dead = 1;
+          sx2();
+          setTimeout(() => {
+            close();
+            toast(Lz("Araba tamamen bozuldu. Yol yardım çağır", "The car is dead. Call roadside help"));
+          }, 2200);
+          return;
+        }
+        const L = Object.keys(SH).filter((q) => !X2.fl.includes(q)),
+          n = L[Math.floor(Math.random() * L.length)];
+        if (n) {
+          X2.fl.push(n);
+          sx2();
+        }
+        say(t + (n ? Lz(" Şimdi şu da bozuldu: ", " Now this broke too: ") + nmS(n) + "." : ""));
+      };
+      const win = () => {
+        end = true;
+        say(Lz("Tamam, oldu.", "There, done."));
+        S("keys", 0.5);
+        if (op)
+          return setTimeout(() => {
+            close();
+            op.ok();
+          }, 800);
+        setTimeout(() => {
+          X2.fl = [k, ...X2.fl.filter((q) => q !== k)];
+          close();
+          akFix();
+        }, 900);
+      };
+      if (ele) {
+        const C = [["#e5383b", "Kırmızı", "Red"], ["#2f7bff", "Mavi", "Blue"], ["#ffc20e", "Sarı", "Yellow"], ["#2fbf7b", "Yeşil", "Green"]],
+          T1 = [["Akü", "Battery"], ["Sigorta", "Fuse"], ["Şase", "Ground"], ["Röle", "Relay"]],
+          sf = (a) => a.map((v) => [Math.random(), v]).sort((p, q) => p[0] - q[0]).map((v) => v[1]),
+          map = sf([0, 1, 2, 3]),
+          ord = sf([0, 1, 2, 3]);
+        B.innerHTML =
+          '<div class="mg-w"><div class="l">' + C.map((c, i) => '<button data-l="' + i + '" style="--c:' + c[0] + '">' + Lz(c[1], c[2]) + "</button>").join("") + '</div><svg></svg><div class="r">' + ord.map((q) => '<button data-r="' + q + '">' + Lz(T1[q][0], T1[q][1]) + '</button>').join("") + '</div></div><aside class="mg-n"><b>' + Lz("Şema", "Diagram") + "</b>" + C.map((c, i) => '<span><i style="background:' + c[0] + '"></i>' + Lz(T1[map[i]][0], T1[map[i]][1]) + "</span>").join("") + '<button data-n>' + Lz("Şemaya bak", "Peek") + "</button></aside>";
+        const N1 = B.querySelector(".mg-n"),
+          sv = B.querySelector("svg");
+        let sel = -1,
+          ok = 0,
+          hT = 0;
+        const show = (ms) => {
+          clearTimeout(hT);
+          N1.classList.add("v");
+          hT = setTimeout(() => N1.classList.remove("v"), ms);
+        };
+        show(4500);
+        say(Lz("Şemayı aklında tut, sonra kabloyu ve ucunu seç.", "Memorise the diagram, then pick a wire and its terminal."));
+        const line = (a, b, c) => {
+          const o = sv.getBoundingClientRect(),
+            p = a.getBoundingClientRect(),
+            q = b.getBoundingClientRect(),
+            y1 = p.top + p.height / 2 - o.top,
+            y2 = q.top + q.height / 2 - o.top,
+            e = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          e.setAttribute("d", "M0 " + y1 + " C" + o.width * 0.5 + " " + y1 + " " + o.width * 0.5 + " " + y2 + " " + o.width + " " + y2);
+          e.setAttribute("stroke", c);
+          sv.appendChild(e);
+          return e;
+        };
+        B.onclick = (e) => {
+          const b = e.target.closest("button");
+          if (!b || end || b.disabled) return;
+          if (b.dataset.n !== undefined) return show(1600);
+          if (b.dataset.l !== undefined) {
+            sel = +b.dataset.l;
+            B.querySelectorAll("[data-l]").forEach((q) => q.classList.toggle("s", q === b));
+            return;
+          }
+          if (sel < 0) return say(Lz("Önce soldan bir kablo seç.", "Pick a wire on the left first."));
+          const l = B.querySelector('[data-l="' + sel + '"]'),
+            g = line(l, b, C[sel][0]);
+          if (+b.dataset.r === map[sel]) {
+            l.disabled = b.disabled = true;
+            l.classList.remove("s");
+            b.style.setProperty("--c", C[sel][0]);
+            b.classList.add("s");
+            S("impact", 0.2, 2.6);
+            sel = -1;
+            if (++ok === 4) win();
+            else say(Lz("Doğru bağlantı.", "Good connection."));
+          } else {
+            g.classList.add("z");
+            setTimeout(() => g.remove(), 500);
+            wrong(Lz("Yanlış uç, kıvılcım çıktı!", "Wrong terminal, sparks!"));
+          }
+        };
+      } else {
+        B.innerHTML = '<div class="mg-t"><div class="bl">' + "<i></i>".repeat(4) + '</div><div class="br"><u></u><s></s></div><button data-h>' + Lz("Basılı tut, yeşilde bırak", "Hold, release in the green") + "</button></div>";
+        let n = 0,
+          v = 0,
+          hold = false,
+          z = 0.6,
+          zw = 0.2,
+          t0 = 0;
+        const u = B.querySelector("u"),
+          m = B.querySelector("s"),
+          bl = B.querySelectorAll(".bl i"),
+          bt = B.querySelector("[data-h]");
+        const nx = () => {
+          v = 0;
+          z = 0.48 + Math.random() * 0.28;
+          zw = 0.19 - n * 0.03;
+          u.style.left = z * 100 + "%";
+          u.style.width = zw * 100 + "%";
+          bl.forEach((e, i) => (e.className = i < n ? "k" : i === n ? "a" : ""));
+        };
+        nx();
+        say(Lz("Dört cıvatayı ayarında çevir. Fazla zorlarsan kırılır.", "Tighten four bolts just right. Too tight and they snap."));
+        const rel = () => {
+          if (!hold || end) return;
+          hold = false;
+          if (v < z) {
+            say(Lz("Gevşek kaldı, bir daha sık.", "Still loose, try again."));
+            v = 0;
+          } else {
+            n++;
+            S("impact", 0.25, 2.2);
+            if (n === 4) {
+              bl.forEach((e) => (e.className = "k"));
+              return win();
+            }
+            say(Lz("Tam ayarında.", "Just right."));
+            nx();
+          }
+        };
+        bt.onpointerdown = (e) => {
+          if (end) return;
+          bt.setPointerCapture(e.pointerId);
+          hold = true;
+          v = 0;
+        };
+        bt.onpointerup = bt.onpointercancel = rel;
+        bt.oncontextmenu = (e) => e.preventDefault();
+        const f = (t) => {
+          const dt = Math.min(0.05, (t - (t0 || t)) / 1000);
+          t0 = t;
+          if (hold && !end) {
+            v += dt * (0.42 + v * 0.75 + n * 0.07);
+            if (Math.floor(v * 9) !== Math.floor((v - dt) * 9)) S("impact", 0.07, 3.2);
+            if (v > z + zw) {
+              hold = false;
+              wrong(Lz("Cıvata kırıldı!", "The bolt snapped!"));
+              if (!end) nx();
+            }
+          }
+          m.style.left = Math.min(1, v) * 100 + "%";
+          raf = requestAnimationFrame(f);
+        };
+        raf = requestAnimationFrame(f);
+      }
+    };
+
+    /* ---------- yol yardım: 30 saniyelik sahne ---------- */
+    const talk = (t) => {
+      try {
+        if (muted || !window.speechSynthesis) return;
+        const u = new SpeechSynthesisUtterance(t);
+        u.lang = LANG === "en" ? "en-US" : "tr-TR";
+        u.pitch = 0.6;
+        u.rate = 0.95;
+        speechSynthesis.cancel();
+        speechSynthesis.speak(u);
+      } catch (e) {}
+    };
+    let run = false;
+    akTow = () => {
+      if (run) return;
+      run = true;
+      on();
+      engOn = false;
+      hazard = true;
+      box.innerHTML = '<canvas class="tw"></canvas>';
+      const c = box.firstChild,
+        x = c.getContext("2d"),
+        fee = Math.min(money, 750),
+        t0 = performance.now(),
+        done = {},
+        last = {};
+      const once = (k, f) => {
+        if (!done[k]) {
+          done[k] = 1;
+          f();
+        }
+      };
+      const lerp = (a, b, k) => a + (b - a) * Math.max(0, Math.min(1, k)),
+        ez = (k) => ((k = Math.max(0, Math.min(1, k))), k * k * (3 - 2 * k));
+      const f = () => {
+        const t = (performance.now() - t0) / 1000,
+          a = A3(),
+          dpr = Math.min(2, devicePixelRatio || 1),
+          W1 = box.clientWidth || W,
+          H1 = box.clientHeight || H;
+        if (c.width !== Math.round(W1 * dpr)) {
+          c.width = Math.round(W1 * dpr);
+          c.height = Math.round(H1 * dpr);
+        }
+        x.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const nt = NF > 0.5,
+          M1 = Math.min(H1 * 0.27, W1 / 8.4),
+          Y = H1 * 0.86,
+          X0 = W1 / 2 - M1 * 4.2;
+        if (a) a.frame(4, nt);
+        const g = x.createLinearGradient(0, 0, 0, H1 * 0.6);
+        g.addColorStop(0, nt ? "#0c1224" : "#5f9bd2");
+        g.addColorStop(1, nt ? "#27304a" : "#dcebf3");
+        x.fillStyle = g;
+        x.fillRect(0, 0, W1, H1);
+        x.fillStyle = nt ? "#1a2331" : "#8fae86";
+        x.beginPath();
+        x.moveTo(0, H1);
+        for (let i = 0; i <= 24; i++) x.lineTo((i / 24) * W1, H1 * 0.5 - Math.sin(i * 0.55) * H1 * 0.05 - Math.sin(i * 0.23 + 1) * H1 * 0.06);
+        x.lineTo(W1, H1);
+        x.fill();
+        x.fillStyle = nt ? "#1c2a20" : "#6f9a4f";
+        x.fillRect(0, H1 * 0.58, W1, H1);
+        x.__k = dpr;
+        const pr2 = (k, kind, v, o, X, Y2, w) => {
+          const p = (a && a.prop(kind, v, 0, o)) || last[k];
+          if (!p) return;
+          last[k] = p;
+          a.put(x, p, X, Y2, w);
+        };
+        for (let i = 0; i < 6; i++) pr2("t" + i, i % 3 === 2 ? "bush" : "tree", i % 4, undefined, W1 * (0.04 + i * 0.19), H1 * (0.62 + (i % 2) * 0.015), M1 * (i % 3 === 2 ? 1 : 0.62));
+        x.fillStyle = nt ? "#3a3a3c" : "#9a9184";
+        x.fillRect(0, H1 * 0.68, W1, H1);
+        x.fillStyle = nt ? "#1b1c20" : "#4a4d51";
+        x.fillRect(0, H1 * 0.74, W1, H1);
+        x.fillStyle = "rgba(255,255,255,.75)";
+        x.fillRect(0, H1 * 0.75, W1, 3);
+        for (let i = -1; i < 12; i++) x.fillRect(i * M1 * 1.1, H1 * 0.955, M1 * 0.6, 5);
+        const shd = (X, w) => {
+          x.fillStyle = "rgba(0,0,0,.32)";
+          x.beginPath();
+          x.ellipse(X, Y - M1 * 0.03, w, M1 * 0.14, 0, 0, 6.3);
+          x.fill();
+        };
+        /* zaman çizelgesi */
+        const P = { ar: 3.2, wk: 5.4, l1: 11, w2: 14.6, l2: 19, w3: 23, pay: 25, go: 26, inn: 28, end: 30 };
+        const leave = t > P.inn ? Math.pow(t - P.inn, 2) * M1 * 2.2 : 0;
+        /* çekici */
+        const tx = lerp(W1 + M1 * 3, X0 + M1 * 6.75, ez(t / P.ar));
+        shd(tx + M1 * 0.4, M1 * 2);
+        const tk = (a && a.vehicle("pickup", "#e8a21a", true, -5, 0, true)) || last.tk;
+        if (tk) {
+          last.tk = tk;
+          a.put(x, tk, tx, Y - M1 * 0.25, M1 * 1.85);
+          const bl2 = Math.sin(t * 9) > 0;
+          x.globalCompositeOperation = "lighter";
+          for (const s of [-1, 1]) {
+            x.globalAlpha = bl2 === s > 0 ? 0.95 : 0.15;
+            const r = M1 * 0.42;
+            x.drawImage(akGlow("255,150,20"), tx + M1 * (0.75 + s * 0.3) - r, Y - M1 * 2.05 - r, r * 2, r * 2);
+          }
+          x.globalAlpha = 1;
+          x.globalCompositeOperation = "source-over";
+        }
+        /* Emektar: kaput iş bitince kapanır */
+        const open = t < P.w3 + 1,
+          md = JSON.parse(akMod());
+        md.o = open ? 1 : 0;
+        const cx1 = X0 + M1 * 3.3 + leave;
+        shd(cx1 - M1 * 0.8, M1 * 1.9);
+        const ms = JSON.stringify(md),
+          em = (a && a.vehicle("emektar", vcol, true, 5, ms, true)) || last.em;
+        if (em) {
+          last.em = em;
+          a.put(x, em, cx1, Y - M1 * 0.05 - (leave ? 0 : Math.abs(Math.sin(t * 7)) * (working() ? 1.2 : 0)), M1 * 1.72);
+          akFlags(x, em, cx1, Y - M1 * 0.05, M1 * 1.72, 0.3, t);
+        }
+        function working() {
+          return (t > P.wk && t < P.l1) || (t > P.w2 && t < P.l2);
+        }
+        /* oyuncu: önce bekler, bakışlarda utanır, sonra başı önde arabaya biner */
+        const me = { sk: ZCH.skin || "#e0ac7e", c: ZCH.shirt || "#2f6fb0", h: ZCH.hair || "#2e211a", y: 0.7 },
+          look = (t > P.l1 && t < P.w2) || (t > P.l2 && t < P.w3),
+          pxA = X0 + M1 * 0.55;
+        let mx = pxA,
+          vis = t < P.inn - 0.4;
+        if (t > P.go) {
+          const k = (t - P.go) / (P.inn - 0.4 - P.go);
+          mx = lerp(pxA, X0 + M1 * 1.75, k);
+          Object.assign(me, { y: 1.4, hp: 0.55, bl: 1, w: 0.01 + Math.round(((t * 7) % 6.283) * 1.27) / 1.27, l: 0.15, r: 0.15, b: 0.1 });
+        } else if (look || t > P.w3) Object.assign(me, { hp: 0.42, bl: 1, r: 1.75, re: 2.25, ro: 0.45, l: 0.1, b: 0.06 }); /* ensesini kaşır */
+        else Object.assign(me, { hy: 0.35, l: 0.1, r: 0.1, hp: Math.floor(t / 2) % 2 ? 0.1 : 0 });
+        /* usta */
+        const u = { u: 1, c: "#2c4f7c", p: "#22344f", h: "#3b3a38", sk: "#d49a6a", tool: 1, y: -1.2 };
+        const uxA = X0 + M1 * 6.1,
+          uxB = X0 + M1 * 4.5;
+        let ux = uxB,
+          uv = t > P.ar;
+        if (t < P.wk) {
+          ux = lerp(uxA, uxB, (t - P.ar) / (P.wk - P.ar));
+          Object.assign(u, { y: -1.5, w: 0.01 + Math.round(((t * 7) % 6.283) * 1.27) / 1.27, l: 0.2, r: 0.2 });
+        } else if (working()) {
+          const q = Math.floor(t * 5) % 4;
+          Object.assign(u, { b: 0.62, r: 1.1 + [0, 0.18, 0.32, 0.18][q], l: 1.25, re: 0.5, le: 0.5, hp: 0.15 });
+          if (Math.floor(t * 2.2) !== last.sf) {
+            last.sf = Math.floor(t * 2.2);
+            S("impact", 0.22, 1.9 + Math.random() * 0.8);
+          }
+        } else if (look) {
+          const q = t > P.l2;
+          Object.assign(u, { y: -0.85, hy: -0.35, l: q ? 0.9 : 0.25, le: q ? 1.4 : 0.9, lo: q ? 0.5 : 0.7, r: q ? 0.9 : 0.25, re: q ? 1.4 : 0.9, ro: q ? 0.5 : 0.7 });
+        } else if (t < P.go + 1) Object.assign(u, { y: -0.7, r: 1.2, re: 0.3, l: 0.1, hy: -0.2 });
+        else Object.assign(u, { y: -0.6, l: 0.25, le: 0.9, lo: 0.7, r: 0.25, re: 0.9, ro: 0.7, hy: 0.4, tool: 0 });
+        if (vis) {
+          shd(mx, M1 * 0.3);
+          pr2("me", "man", 0, me, mx, Y + M1 * 0.05, M1);
+        }
+        if (uv) {
+          shd(ux, M1 * 0.3);
+          pr2("us", "man", 1, u, ux, Y + M1 * 0.08, M1);
+        }
+        /* kıvılcım */
+        if (working() && Math.sin(t * 11) > 0.55) {
+          x.fillStyle = "#ffd36a";
+          for (let i = 0; i < 7; i++) x.fillRect(X0 + M1 * 3.95 + (Math.random() - 0.5) * M1 * 0.6, Y - M1 * (1.15 + Math.random() * 0.45), 2.5, 2.5);
+        }
+        /* konuşma */
+        const bub = (tx2, X, Y2) => {
+          x.font = "700 " + Math.max(15, M1 * 0.2) + "px AK,system-ui,sans-serif";
+          x.textAlign = "center";
+          x.textBaseline = "middle";
+          const h = Math.max(34, M1 * 0.42),
+            w = x.measureText(tx2).width + h * 0.9,
+            bx = Math.max(10, Math.min(W1 - w - 10, X - w / 2));
+          x.fillStyle = "#fff";
+          x.beginPath();
+          x.roundRect(bx, Y2 - h, w, h, 12);
+          x.fill();
+          x.beginPath();
+          x.moveTo(X - 9, Y2 - 1);
+          x.lineTo(X + 9, Y2 - 1);
+          x.lineTo(X, Y2 + 12);
+          x.fill();
+          x.fillStyle = "#17191b";
+          x.fillText(tx2, bx + w / 2, Y2 - h / 2 + 1);
+        };
+        const top = Y - M1 * 2.05;
+        const T = {
+          l1: [Lz("Bu araba ne?", "What is this car?")],
+          l2: [Lz("Sen ne yaptın buna?", "What did you do to it?")],
+          pay: [Lz("Oldu. Bir daha elleme, borcun ", "Done. Don't touch it again, that's ") + nf0(fee) + " ₺"],
+        };
+        if (t > P.l1 + 0.5 && t < P.w2 - 0.2) {
+          once("a", () => talk(T.l1[0]));
+          bub(T.l1[0], ux, top);
+        } else if (t > P.l2 + 0.5 && t < P.w3 - 0.9) {
+          once("b", () => talk(T.l2[0]));
+          bub(T.l2[0], ux, top);
+        } else if (t > P.w3 - 0.8 && t < P.w3 + 0.8) bub(Lz("Şey... tamir ettim", "Well... I fixed it"), mx, top);
+        else if (t > P.w3 + 1 && t < P.go + 1.2) {
+          once("c", () => talk(T.pay[0]));
+          bub(T.pay[0], ux, top);
+        }
+        once("s", () => S("horn", 0.25, 0.8));
+        if (t > P.ar) once("d1", () => S("door", 0.6));
+        if (t > P.w3 + 1) once("k", () => S("trunk", 0.8));
+        if (t > P.pay)
+          once("p", () => {
+            money -= fee;
+            S("cash", 0.7);
+          });
+        if (t > P.inn - 0.4) once("d2", () => S("door", 0.8));
+        if (t > P.inn) once("e", () => S("start", 0.7));
+        if (t > P.pay && t < P.pay + 1.8) {
+          x.font = "700 " + M1 * 0.34 + "px AK,system-ui,sans-serif";
+          x.textAlign = "center";
+          x.fillStyle = "#ffc20e";
+          x.strokeStyle = "rgba(0,0,0,.6)";
+          x.lineWidth = 5;
+          x.strokeText("−" + nf0(fee) + " ₺", W1 / 2, H1 * 0.2 - (t - P.pay) * 12);
+          x.fillText("−" + nf0(fee) + " ₺", W1 / 2, H1 * 0.2 - (t - P.pay) * 12);
+        }
+        const fd = t < 0.5 ? 1 - t * 2 : t > P.end - 0.5 ? (t - P.end + 0.5) * 2 : 0;
+        if (fd > 0) {
+          x.fillStyle = "rgba(0,0,0," + Math.min(1, fd) + ")";
+          x.fillRect(0, 0, W1, H1);
+        }
+        if (t < P.end) return requestAnimationFrame(f);
+        run = false;
+        if (!done.p) money -= fee;
+        X2.dead = 0;
+        X2.fl = [];
+        X2.flt = "";
+        dmg = 0;
+        lost = [];
+        flat = false;
+        hazard = false;
+        if (own[vt]) {
+          own[vt].dm = 0;
+          own[vt].lost = [];
+        }
+        engOn = true;
+        sx2();
+        off();
+        save();
+        toast(Lz("Emektar çalışıyor, sessizce yola devam", "Emektar runs again, drive off quietly"));
+      };
+      requestAnimationFrame(f);
+    };
+    {
+      const e0 = startEngine;
+      startEngine = function () {
+        if (X2.dead) return toast(Lz("Motor çalışmıyor. Yol yardım çağır", "The engine is dead. Call roadside help"));
+        return e0.apply(this, arguments);
+      };
+    }
+  }
+
+  /* ===== v81: hasarla düşen parçalar, yedek parça ve yol kenarındaki hurdalar ===== */
+  {
+    const Lz = (a, b) => (LANG === "en" ? b : a),
+      nf0 = (n) => Math.round(n).toLocaleString("tr-TR"),
+      PN = { bumper: ["Tampon", "Bumper"], lampL: ["Sol lamba", "Left lights"], lampR: ["Sağ lamba", "Right lights"], mirror: ["Sol ayna", "Left mirror"], door: ["Kapı", "Door"] },
+      PP = { bumper: 450, lampL: 300, lampR: 300, mirror: 200, door: 700 },
+      nm = (k) => Lz(PN[k][0], PN[k][1]),
+      W0 = 460,
+      WA = 300;
+    X2.wr = X2.wr || {};
+    const at = (i) => (((i - WA) % W0) + W0) % W0 === 0,
+      key = (i) => Math.round(i - (route ? route.start / SL : 0)) + (route ? route.from + route.to : ""),
+      near = () => {
+        const p = pos / SL;
+        for (let i = Math.floor(p) - 6; i < p + 8; i++) if (at(i) && !X2.wr[key(i)]) return i;
+        return -1;
+      };
+    /* hasar yüzdesi her 20 puanda bir parça düşürür */
+    let thr = Math.floor(dmg / 20),
+      fine = 0,
+      dm0 = dmg;
+    {
+      const u0 = update;
+      update = function (dt) {
+        const p0 = pos;
+        u0(dt);
+        if (!play || foot || fy || G.dataset.s || !(dt > 0)) return;
+        if (lost.includes("bumper") && dmg > dm0 + 1) dmg = Math.min(100, dmg + (dmg - dm0) * 0.4);
+        const n = Math.floor(dmg / 20);
+        if (n > thr && dmg < 100 && lost.length < 5) {
+          dropPart();
+          if (window.__sfx) window.__sfx.sfx("impact", 0.8, 1.15);
+        }
+        thr = n;
+        dm0 = dmg;
+        if (!lost.length) return;
+        if (lost.includes("lampL") && lost.includes("lampR")) lightsOn = false;
+        const cap = (95 / 120) * MS;
+        if (speed > cap) speed = Math.max(cap, speed - MS * 0.35 * dt);
+        /* eksik parçayla uzun süre gidilirse ceza */
+        const d = (pos - p0) / UPK;
+        if (d > 0 && d < 1 && window.__rm !== "o" && !X2.free) fine += d;
+        if (fine > 60) {
+          fine = 0;
+          const f = Math.min(money, 80 + lost.length * 60);
+          money -= f;
+          ST.fines++;
+          toast("🚓 " + Lz("Eksik parçayla yola çıkılmaz: ", "Missing parts: ") + nm(lost[0]) + " −" + f + " ₺");
+        }
+      };
+    }
+    const fit = (k, m) => {
+      lost = lost.filter((q) => q !== k);
+      if (own[vt]) own[vt].lost = lost.slice();
+      fine = 0;
+      sx2();
+      save();
+      toast("🔩 " + nm(k) + Lz(" takıldı", " fitted") + (m || ""));
+    };
+    akBuy = (k) => {
+      if (money < PP[k] || !lost.includes(k)) return;
+      money -= PP[k];
+      if (window.__sfx) window.__sfx.sfx("cash", 0.6);
+      fit(k);
+    };
+    akSpare = () => lost.map((k) => '<div class="ak-up"><b>' + nm(k) + "</b><em>" + Lz("eksik", "missing") + '</em><button data-sp="' + k + '"' + (money < PP[k] ? " disabled" : "") + ">" + nf0(PP[k]) + " ₺</button></div>").join("");
+
+    /* yol kenarında kaputu açık, terk edilmiş arabalar */
+    {
+      const x0 = x3Seg,
+        CL = ["#8b5a3c", "#a9a294", "#5f7f8a", "#94753f"];
+      x3Seg = function (i, a, Yg, w) {
+        x0(i, a, Yg, w);
+        if (w < 7 || fy || !route || !at(i)) return;
+        const m = A3();
+        if (!m) return;
+        const used = X2.wr[key(i)],
+          h = hs(i * 7 + 3),
+          o = m.vehicle("emektar", CL[Math.floor(h * 4)], false, h < 0.5 ? 3 : -3, JSON.stringify({ o: 1, f: 0, r: 0, p: "HURDA", x: used ? "bumper,lampL,lampR,mirror,door" : "mirror" }), false),
+          X = a.sx + 1.5 * w;
+        if (!o) return;
+        cx.__k = cv.width / W;
+        m.put(cx, o, X, Yg, w * 0.3);
+        if (!used && lost.length && !G.dataset.s) {
+          const y = Yg - w * 0.72 - Math.sin(tt * 3) * w * 0.02,
+            r = Math.max(5, w * 0.085);
+          cx.fillStyle = "#e8a21a";
+          cx.beginPath();
+          cx.arc(X, y, r, 0, 6.3);
+          cx.fill();
+          cx.beginPath();
+          cx.moveTo(X - r * 0.6, y + r * 0.75);
+          cx.lineTo(X, y + r * 1.9);
+          cx.lineTo(X + r * 0.6, y + r * 0.75);
+          cx.fill();
+          cx.save();
+          cx.translate(X - r * 0.62, y - r * 0.62);
+          cx.scale((r * 1.24) / 24, (r * 1.24) / 24);
+          cx.fillStyle = "#17191b";
+          cx.fill(WR);
+          cx.restore();
+        }
+      };
+    }
+    const WR = new Path2D("M22.7 19 13.6 9.9C14.5 7.6 14 4.9 12.1 3 10.1 1 7.1.6 4.7 1.7L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1 4.8 14 7.5 14.5 9.8 13.6L18.9 22.7C19.3 23.1 19.9 23.1 20.3 22.7L22.6 20.4C23.1 20 23.1 19.3 22.7 19Z");
+    const b = document.createElement("button");
+    b.className = "ak-do ak-pt";
+    b.hidden = true;
+    document.getElementById("ak").appendChild(b);
+    let told = "";
+    b.onclick = () => {
+      const s = lost.find((k) => bag.includes(k));
+      if (s && near() < 0) {
+        bag.splice(bag.indexOf(s), 1);
+        fit(s, Lz(", çantadan", " from your bag"));
+        return;
+      }
+      const i = near();
+      if (i < 0) return;
+      speed = 0;
+      const need = lost[0] || ["lampL", "bumper", "mirror", "lampR"][i % 4],
+        k0 = key(i);
+      akGame("part", {
+        t: Lz("Hurdadan sök: ", "Strip the wreck: ") + nm(need),
+        ok() {
+          X2.wr[k0] = 1;
+          if (lost.includes(need)) fit(need, Lz(", hurdadan", " from the wreck"));
+          else {
+            bag.push(need);
+            sx2();
+            toast("🔩 " + nm(need) + Lz(" yedeğe alındı", " kept as a spare"));
+          }
+        },
+        no() {
+          X2.wr[k0] = 1;
+          sx2();
+        },
+      });
+    };
+    setInterval(() => {
+      try {
+        const lv = play && !G.dataset.s && !fy && !foot && speed < MS * 0.12,
+          i = lv ? near() : -1,
+          oth = [...document.querySelectorAll("#ak .ak-do:not(.ak-pt)")].some((e) => !e.hidden),
+          s = lv && lost.some((k) => bag.includes(k));
+        b.hidden = !lv || oth || (i < 0 && !s);
+        if (!b.hidden) stx(b, i >= 0 ? Lz("Hurdadan parça sök", "Strip parts") : Lz("Yedek parçayı tak", "Fit the spare"));
+        /* parça eksikken ilerideki hurdayı haber ver */
+        if (play && lost.length && route && !G.dataset.s) {
+          const p = Math.floor(pos / SL);
+          for (let q = p + 20; q < p + 60; q++)
+            if (at(q) && !X2.wr[key(q)] && told !== key(q)) {
+              told = key(q);
+              toast(Lz("İleride sağda terk edilmiş araba var, parçası işine yarar", "Abandoned car ahead on the right, good for parts"));
+            }
+        }
+      } catch (e) {}
+    }, 150);
   }
 
 

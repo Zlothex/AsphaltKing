@@ -15,7 +15,7 @@ Ok tuşları veya WASD sürüş, H korna, U dörtlü, L far, V kamera, X el fren
 
 ## Kaynaklar
 
-- Sesler: [Earshot](https://github.com/Leonxlnx/earshot), Leon Lin (MIT). Motor, lastik ve çarpma: Kenney (CC0).
+- Sesler: hepsi gerçek kayıt ve CC0. Liste: [SESLER.md](SESLER.md).
 - 3D: three.js (MIT). Sıkıştırma: fflate (MIT).
 - İl verileri: turkiye-api, Ubeyde Emir Özdemir (MIT).
 - Yazı tipi: Barlow Condensed (OFL). Simgeler: Material Design Icons (Apache 2.0).
