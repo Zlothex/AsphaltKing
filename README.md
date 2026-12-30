@@ -23,6 +23,7 @@ Ok tuşları veya WASD sürüş, H korna, U dörtlü, L far, V kamera, X el fren
 
 ## Son sürümde
 
+- Yol tek yön ve tek şerit: karşıdan araç gelmez, trafik sağda gider, araçlar yolun yönüne bakar
 - Yolda canlı olaylar: sürü geçişi, jandarma kontrolü, yolda kalmış sürücü, plaka avı
 - Yedi bölgenin kendi yolu: viraj, tepe, bitki, tarla, ufuk ve hava bölgeye göre değişir
 - Ünlü geçitler: 14 gerçek köprü, tünel ve viyadük (Çanakkale 1915, Osmangazi, Zigana, Ovit, Bolu Dağı ve diğerleri)

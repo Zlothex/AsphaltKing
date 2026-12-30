@@ -1632,7 +1632,7 @@
   $("#tg-go").onclick = () => {
     tBase = null;
     play = true;
-    if (Math.abs(px) < 0.2 && !foot) px = 0.36;
+
     setScr("");
     startAudio();
     daily();
@@ -1973,7 +1973,9 @@
   }
   $("#tg-bx").onclick = act;
   function startChange(c, force) {
-    const L = [0.36, 0.72];
+    /* tek şerit: yalnız yol kapalıysa yanından dolaşır */
+    if (!force) return;
+    const L = [0.42, -0.42];
     let ci = 0,
       bd = 9;
     L.forEach((v, k) => {
@@ -2613,7 +2615,7 @@
   /* trafik */
   function spawn(back) {
     if (X2.traf === 2 || X2.free || (X2.traf === 1 && Math.random() < 0.6)) return;
-    const lane = pick([0.36, 0.72]),
+    const lane = 0.42,
       z = back ? pos - SL * (30 + Math.random() * 50) : pos + SL * (60 + Math.random() * 90);
     if (cars.some((c) => Math.abs(c.x - lane) < 0.3 && Math.abs(c.z - z) < SL * 22)) return;
     const t = pick(TW),
@@ -4285,12 +4287,6 @@
         strip(-1, 1, dk ? "#47484d" : "#494a4f");
         strip(-0.97, -0.94, "#fff");
         strip(0.94, 0.97, "#fff");
-        strip(-0.035, -0.015, "#f2c200");
-        strip(0.015, 0.035, "#f2c200");
-        if (dk) {
-          strip(0.525, 0.545, "#fff");
-          strip(-0.545, -0.525, "#fff");
-        }
       }
       maxy = a.sy;
     }
@@ -4465,7 +4461,7 @@
             cw = lerp(a.sw, b.sw, pc) * 0.26;
           clipped(s.clip, () => {
             EMF = c.em && !c.wreck ? 1 : 0;
-            AKH = n + 4 < segs.length ? Math.max(-0.5, Math.min(0.5, ((segs[n + 4].h - segs[n].h) / 4) * 0.02 + AKT1.cam * 0.6)) * (c.opp ? -1 : 1) : 0;
+            AKH = n + 4 < segs.length ? Math.max(-0.5, Math.min(0.5, ((segs[n + 4].h - segs[n].h) / 4) * 0.005)) : 0;
             FRONT = !!c.opp;
             DV = c.wreck ? 1 : c.dm ? c.dm / 100 : 0;
             DL = c.wreck ? ["bumper", "lampL", "lampR", "door", "mirror"] : c.lost || [];
@@ -4816,7 +4812,7 @@
   }
   function vcar(name) {
     if (!play || foot || fy) return;
-    const lane = pick([0.36, 0.72]),
+    const lane = 0.42,
       z = pos + SL * (70 + Math.random() * 30);
     if (cars.some((c) => Math.abs(c.x - lane) < 0.3 && Math.abs(c.z - z) < SL * 20)) return;
     const t = pick(TW),
@@ -4867,7 +4863,7 @@
   }
   function oppUpdate(dt) {
     if (fy) return;
-    if (opp.filter((c) => c.z > pos).length < Math.round(1 + dens * 7) && Math.random() < dt * 2) {
+    if (false) {
       const lane = pick([-0.36, -0.72]),
         z = pos + SL * (110 + Math.random() * 60);
       if (!opp.some((c) => Math.abs(c.x - lane) < 0.2 && Math.abs(c.z - z) < SL * 25)) {
@@ -4912,9 +4908,9 @@
         c.ov = false;
         if (!foot && !c.chase && Math.abs(c.x - px) < 0.9 && speed > c.v + MS * 0.05) {
           ST.over = (ST.over || 0) + 1;
-          const b = px < 0.15 ? 30 : 10;
+          const b = 10;
           money += b;
-          toast("🏎 Solladın +" + b + " ₺" + (px < 0.15 ? " (karşı şeritten!)" : ""));
+          toast("🏎 Solladın +" + b + " ₺");
         }
       } else if (!c.ov && a) c.ov = true;
     }
@@ -13138,7 +13134,7 @@
         if (
           zAiT > 0.8 &&
           c.ch == null &&
-          c.x < 0.5 &&
+          false &&
           c.v0 < MS * 0.4 &&
           zClear(c, 0.72) &&
           !cars.some((d) => d !== c && d.x < 0.5 && d.z < c.z && c.z - d.z < SL * 22 && d.v0 > c.v0 * 1.15)
@@ -14095,7 +14091,7 @@
           }
         }
         /* şerit takip */
-        if (px < -0.1 && kmh > 45 && !sig && !hazard) {
+        if (false) {
           ZQ.lT = (ZQ.lT || 0) - dt;
           if (ZQ.lT <= 0) {
             ZQ.lT = 2.5;
@@ -19344,7 +19340,7 @@
             const tz = akTz(Math.floor(pos / SL)) === 2;
             /* kavşak dönüşünde destek yok: direksiyonu sen çevirirsin */
             if (!tz) px = p0x + (px - p0x) * (X2.drv === 2 ? 0.6 : X2.drv ? 0.3 : 0.1);
-            const ln = p0x > 0 ? (p0x > 0.54 ? 0.75 : 0.32) : p0x;
+            const ln = Math.abs(p0x) < 0.3 ? 0 : p0x;
             if (sp > 0.1 && !tz) px += (ln - px) * Math.min(1, dt * (X2.drv === 2 ? 0.4 : 0.8));
           }
           
@@ -21037,7 +21033,7 @@
     const zd = document.querySelectorAll("#zdx>button");
     lab($("#tg-hn"), IC.horn, "Korna", "Horn");
     lab(zd[0], IC.crz, "Sabit hız", "Cruise");
-    lab(zd[3], IC.hand, "El freni", "Handbrake");
+    lab(zd[3], IC.hand, "El freni", "P-brake");
     /* dörtlüler */
     const hzb = document.createElement("button");
     zd[3].after(hzb);
@@ -24481,12 +24477,6 @@
         strip(-1, 1, dk ? "#47484d" : "#494a4f");
         strip(-0.97, -0.94, "#fff");
         strip(0.94, 0.97, "#fff");
-        strip(-0.035, -0.015, "#f2c200");
-        strip(0.015, 0.035, "#f2c200");
-        if (dk) {
-          strip(0.525, 0.545, "#fff");
-          strip(-0.545, -0.525, "#fff");
-        }
         return true;
       };
     }
@@ -26835,6 +26825,41 @@
       }, 110);
     }
     window.__ak23 = { dbg: () => [E && E.k, E && E.i - pos / SL, E && E.t, next, bag + "", window.__akCity, X2.tutDone, V.free(), rr] + "", start: (k) => (end(), start(k)), get E() { return E; }, end };
+  }
+  /* ===== v96: tek yön, tek şerit yol ===== */
+  {
+    /* yola boyanmış yön oku */
+    const x0 = x3Seg;
+    x3Seg = function (i, a, Yg, w) {
+      const k = mod(i, 96);
+      if (k < 5 && w > 16 && route && segs.length && !akX(i - k) && !akX(i) && !RZ(i)) {
+        const s = segs[i + 1 - segs[0].i];
+        if (s) {
+          const b = s.a,
+            /* gövde 3 parça, uç 2 parça */
+            wd = (q) => (q <= 3 ? 0.035 : 0.13 * (1 - (q - 3) / 2)),
+            A1 = wd(k === 3 ? 3.001 : k),
+            B1 = wd(k + 1 === 3 ? 3 : k + 1);
+          cx.fillStyle = "rgba(236,234,224," + (0.82 - NF * 0.35) + ")";
+          cx.beginPath();
+          cx.moveTo(a.sx - A1 * w, Yg);
+          cx.lineTo(a.sx + A1 * w, Yg);
+          cx.lineTo(b.sx + B1 * b.sw, b.sy);
+          cx.lineTo(b.sx - B1 * b.sw, b.sy);
+          cx.fill();
+        }
+      }
+      x0(i, a, Yg, w);
+    };
+    const u0 = update;
+    update = function (dt) {
+      u0(dt);
+      opp.length = 0;
+      for (const c of cars) {
+        /* engeli dolaşan araç yeniden sağa yanaşır */
+        if (c.x < 0.4 && c.ch == null && !c.chase && !c.wreck && c.stopZ == null && c.z > pos + SL * 26 && c.v > MS * 0.1) c.ch = 0.42;
+      }
+    };
   }
 
   let last = 0;
