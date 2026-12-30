@@ -2961,3 +2961,6 @@ body.zk #tg-g #tg-bx,body.zk #tg-g .ak-k[title]{bottom:var(--sb)!important}
 #tg-g #ak-mg .mg-t button{min-height:60px;background:#ffc20e!important;color:#17191b!important;font-size:20px;touch-action:none;-webkit-user-select:none;user-select:none}
 #ak .ak-pt{background:#e8a21a;color:#17191b;box-shadow:inset 0 0 0 2px #e8a21a,inset 0 0 0 4px rgba(23,25,27,.8)}
 #fitb{display:none!important}
+.ak-cd .stp{display:flex;flex-direction:column;gap:7px;margin:0 18px 12px;font:700 18px/1.2 var(--f)}.ak-cd .stp span{display:flex;align-items:center;gap:10px}.ak-cd .stp i{flex:none;width:26px;height:26px;border-radius:50%;background:#6b3f1d;color:#fff;font:700 16px/26px var(--f);text-align:center;font-style:normal}
+#ak-mg .wk{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+#tg-g #ak-mg .wkx{position:absolute;right:calc(var(--sr));top:var(--st);background:rgba(21,24,27,.85)}

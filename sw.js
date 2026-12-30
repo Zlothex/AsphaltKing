@@ -1,5 +1,5 @@
 /* Asphalt King: internet yokken oyunu cihazdan acar, internet varken yeni surumu kendisi indirir. */
-const V = "ak-20261230033932";
+const V = "ak-20261230035130";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(V).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));

@@ -3017,6 +3017,13 @@
     akGarage = null,
     akV6 = null,
     akTow = null,
+    akLast = null,
+    akWalk = null,
+    akDeb = null,
+    akObs = null,
+    akSpots = () => [],
+    akGeo = () => ({ nw: 90, nh: 140, sh: 2, x: 0, y: 0 }),
+    akWreck = () => false,
     akSpare = null,
     akBuy = null,
     akGame = null,
@@ -3122,6 +3129,8 @@
       if (o || !y) break;
       y -= Math.sign(y);
     }
+    /* yeni görünüş hazırlanana kadar son hazır Emektar çizilir */
+    if (t === "emektar" && big && !FRONT) o = o ? (akLast = o) : akLast;
     if (!o) return false;
     AKD = true;
     cx.__k = cx === cxH ? 1 : cv.width / W;
@@ -5467,6 +5476,7 @@
     for (const o of segObj(i)) {
       const X = a.sx + o.x * w,
         hit = rkHit.has(i * 10 + o.n);
+      if (akObs && akObs(o, X, Yg, w, hit)) continue;
       if (o.k === "cone") {
         cx.fillStyle = "rgba(0,0,0,.3)";
         cx.beginPath();
@@ -5518,6 +5528,7 @@
     }
     for (const d of deb)
       if (d.i === i) {
+        if (akDeb && akDeb(d, a.sx + d.x * w, Yg, w)) continue;
         const X = a.sx + d.x * w,
           pu = 0.5 + 0.5 * Math.sin(tt * 5);
         cx.strokeStyle = "rgba(255,213,79," + (0.4 + pu * 0.5) + ")";
@@ -10072,7 +10083,7 @@
     const nh = Math.round(H * 0.19),
       nw = Math.round(nh * 0.6),
       sh = Math.round(nh * 0.17);
-    return { nw, nh, sh, x: Math.round(W * (rhd ? 0.31 : 0.69) - nw / 2), y: Math.round(H * 0.6) };
+    return akGeo();
   }
   function navDraw3() {
     const { nw, nh, sh, x, y } = phoneGeo(),
@@ -20230,6 +20241,7 @@
       if (DSC[route.to]) L.push({ i: s + Math.round(route.len / SL) - 120, c: route.to });
       return (route._ak = L);
     };
+    akSpots = spots;
     akNear = (i) => spots().some((q) => (i > q.i - 46 && i < q.i + 7) || (q.c === route.from && i > q.i + 112 && i < q.i + 134)) || (typeof zSignI === "number" && i > zSignI - 14 && i < zSignI + 4) || (i % 800 > 314 && i % 800 < 334) || (((i - 300) % 460) + 460) % 460 > 446 || (((i - 300) % 460) + 460) % 460 < 5;
     const near = (r) => {
       const p = pos / SL;
@@ -20378,11 +20390,28 @@
         .catch(() => {});
     };
     const snd = { rooster: "rooster", cat: "cat", stall: "sizzle", market: "coins", ship: "ship", rows: "tea" };
+    let walked = 0;
     const visit = (c) => {
       const S = DSC[c],
         first = !D[c];
       sfx(snd[S[0]] || "shutter", 0.7);
-      if (!first) return ask(c);
+      if (!first && !(X2.q && X2.q.to === c)) return ask(c);
+      /* önce yer gezilir: sahnede yürüyüp yerel şeyi kendin bulursun */
+      if (!walked) return akWalk(c, () => {
+        walked = 1;
+        try {
+          visit(c);
+        } finally {
+          walked = 0;
+        }
+      });
+      const qd = X2.q && X2.q.to === c ? deliver(c) : "";
+      if (!first) {
+        open(head(c, S[2]) + "<figure hidden></figure>" + qd + '<footer><button class="go">' + Lz("Devam", "Continue") + "</button></footer>");
+        card.querySelector(".go").onclick = () => ask(c);
+        photo(c);
+        return;
+      }
       D[c] = Date.now();
       const r = 400 + 50 * Math.min(12, Math.floor(cnt() / 5));
       money += r;
@@ -20418,58 +20447,13 @@
           Lz(" keşif", " found") +
           "</span></div>" +
           (done ? '<div class="got rg"><b>' + R[0] + Lz(" bölgesi tamamlandı!", " region complete!") + "</b><span>+5.000 ₺</span></div>" : "") +
+          qd +
           '<footer><button class="go">' +
           Lz("Devam", "Continue") +
           "</button></footer>",
       );
-      card.querySelector(".go").onclick = () => quiz(c);
+      card.querySelector(".go").onclick = () => ask(c);
       photo(c);
-    };
-    /* ---------- bir soruluk bilgi yarışması ---------- */
-    const mix3 = (a) => a.map((x) => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map((x) => x[1]);
-    const quiz = (c) => {
-      const kn = Object.keys(D).filter((k) => plOf(k)),
-        t = kn.length > 2 && Math.random() < 0.5 ? pick(kn) : c;
-      let qs, an, op;
-      const p = plOf(t);
-      if (p && Math.random() < 0.5) {
-        qs = t + Lz(" plaka kodu kaçtır?", ": which plate code?");
-        an = p;
-        const s = new Set([p]);
-        while (s.size < 3) s.add(String(1 + Math.floor(Math.random() * 81)).padStart(2, "0"));
-        op = [...s];
-      } else if (kn.length > 3 && Math.random() < 0.6) {
-        an = pick(kn);
-        qs = DSC[an][2] + Lz(" hangi şehirde?", ": which city?");
-        const s = new Set([an]);
-        const al = Object.keys(DSC).filter((k) => DSC[k][2] !== DSC[an][2] && plOf(k));
-        while (s.size < 3) s.add(pick(al));
-        op = [...s];
-      } else if (p) {
-        an = rgOf(t);
-        qs = t + Lz(" hangi bölgededir?", ": which region?");
-        const s = new Set([an]);
-        while (s.size < 3) s.add(pick(DRG)[0]);
-        op = [...s];
-      } else return ask(c);
-      open('<header><div><span>' + Lz("Doğru cevap 150 ₺", "Correct answer 150 ₺") + "</span><h2>" + Lz("Bilgi sorusu", "Quick question") + "</h2></div></header>" + '<p class="qs">' + esc(qs) + '</p><div class="op">' + mix3(op).map((o) => '<button data-o="' + esc(o) + '">' + esc(o) + "</button>").join("") + "</div><footer></footer>");
-      sfx("page", 0.5);
-      card.querySelector(".op").onclick = (e) => {
-        const b = e.target.closest("button");
-        if (!b || card.querySelector(".go")) return;
-        const ok = b.dataset.o === an;
-        card.querySelectorAll(".op button").forEach((x) => x.classList.add(x.dataset.o === an ? "ok" : x === b ? "no" : "off"));
-        X2.qz = X2.qz || { a: 0, d: 0 };
-        X2.qz.a++;
-        if (ok) {
-          X2.qz.d++;
-          money += 150;
-          sfx("coins", 0.6);
-        }
-        sx2();
-        card.querySelector("footer").innerHTML = "<span>" + (ok ? Lz("Doğru! +150 ₺", "Correct! +150 ₺") : Lz("Doğru cevap: ", "Answer: ") + esc(an)) + '</span><button class="go">' + Lz("Devam", "Continue") + "</button>";
-        card.querySelector(".go").onclick = () => ask(c);
-      };
     };
     /* ---------- yolcu ve emanet ---------- */
     const PN = ["Zeynep", "Mehmet Amca", "Elif", "Hatice Teyze", "Yusuf", "Ayşe Nine", "Kerem", "Fatma Abla", "Hüseyin Dede", "Defne"],
@@ -20484,61 +20468,99 @@
           .sort((p, q) => (D[p[0]] ? 1 : 0) - (D[q[0]] ? 1 : 0) || p[1] - q[1]);
       return pick(L.slice(0, 6));
     };
+    /* görevler yerel ürünler ve görülecek yerler üzerinden ilerler:
+       gez   = biri o şehrin ünlü yerini görmek ister, noktaya kadar götürürsün
+       getir = bir şehrin yerel ürününü gidip toplar, sonra başka şehre ulaştırırsın */
+    const go2 = (to) => {
+      if (route.to === to) return;
+      reroute(to);
+      route._ak = DSC[route.to] ? [{ i: Math.round(route.start / SL) + Math.round(route.len / SL) - 120, c: route.to }] : [];
+    };
     const ask = (c) => {
       if (X2.q) return close();
       const T2 = target(c);
       if (!T2) return close();
-      const gift = GIFT(c),
-        item = gift && Math.random() < 0.55,
-        nm = pick(PN),
-        fee = Math.round((350 + T2[1] * 2.4) / 10) * 10,
-        say = item
-          ? "Şu " + gift.replace(/^bir /, "") + " " + ek(T2[0], "de") + "ki " + pick(PG) + " için. Yolun düşerse götürür müsün?"
-          : ek(T2[0], "e") + " gidiyorsan beni de al. " + pick(PL).replace(/^./, (x) => x.toLocaleUpperCase("tr-TR")) + ".";
+      let to = T2[0],
+        km1 = T2[1],
+        buy = "",
+        then = "";
+      if (Math.random() < 0.6) {
+        const L = Object.keys(DSC)
+          .filter((k) => k !== c && GIFT(k) && (cOf(k)[3] === "KK") === (cOf(c)[3] === "KK"))
+          .map((k) => [k, Math.round(dist(cOf(c), cOf(k)))])
+          .filter((q) => q[1] > 50 && q[1] < 480)
+          .sort((p, q) => (D[p[0]] ? 1 : 0) - (D[q[0]] ? 1 : 0) || p[1] - q[1]);
+        const g = pick(L.slice(0, 5));
+        const u = g && target(g[0]);
+        if (g && u) {
+          to = g[0];
+          buy = GIFT(to);
+          then = u[0] === c ? c : u[0];
+          km1 = g[1] + u[1];
+        }
+      }
+      const nm = pick(PN),
+        fee = Math.round(((buy ? 600 : 350) + km1 * 2.4) / 10) * 10,
+        pl = DSC[to][2],
+        gs = buy + " al",
+        say = buy
+          ? ek(to, "e") + " gidersen " + buy + " al, " + ek(then, "de") + "ki " + pick(PG) + " çok sever. Ona götürür müsün?"
+          : ek(to, "e") + " gidiyorsan beni de al. " + pl.replace(/^./, (x) => x.toLocaleUpperCase("tr-TR")) + " nasıl bir yer, hep merak ettim.";
       open(
         head(c, nm) +
           '<p class="qs">“' +
           esc(say) +
-          '”</p><div class="trip"><b>' +
-          esc(c) +
-          " → " +
-          esc(T2[0]) +
+          '”</p><div class="stp">' +
+          (buy
+            ? "<span><i>1</i>" + esc(to) + ": " + esc(gs) + "</span><span><i>2</i>" + esc(then) + Lz(": teslim et", ": deliver") + "</span>"
+            : "<span><i>1</i>" + esc(to) + ": " + esc(pl) + "</span>") +
+          '</div><div class="trip"><b>' +
+          esc(c + " → " + to + (then ? " → " + then : "")) +
           "</b><span>" +
-          T2[1] +
+          km1 +
           " km · " +
           nf0(fee) +
-          " ₺" +
-          (D[T2[0]] ? "" : Lz(" · yeni keşif", " · new place")) +
-          '</span></div><footer><button class="no">' +
+          ' ₺</span></div><footer><button class="no">' +
           Lz("Şimdi olmaz", "Not now") +
           '</button><button class="go">' +
-          (item ? Lz("Emaneti al", "Take it") : Lz("Bin, gidelim", "Hop in")) +
+          (buy ? Lz("Getiririm", "I'll do it") : Lz("Bin, gidelim", "Hop in")) +
           "</button></footer>",
       );
       card.querySelector(".no").onclick = close;
       card.querySelector(".go").onclick = () => {
-        X2.q = { from: c, to: T2[0], nm, fee, it: item ? gift : "" };
+        X2.q = { from: c, to, nm, fee, it: "", buy, then };
         sx2();
         close();
-        sfx(item ? "trunk" : "door", 0.8);
-        if (route.to !== T2[0]) {
-          const s = route.start;
-          reroute(T2[0]);
-          route._ak = (DSC[route.to] ? [{ i: Math.round(route.start / SL) + Math.round(route.len / SL) - 120, c: route.to }] : []);
-          void s;
-        }
+        sfx(buy ? "page" : "door", 0.8);
+        go2(to);
       };
     };
     const GIFT = (c) => DSC[c][5] || "";
-    const arrive = (c) => {
+    /* görev adımı, keşif noktasında tamamlanır */
+    const deliver = (c) => {
       const q = X2.q;
-      if (!q || q.to !== c) return;
+      if (!q || q.to !== c) return "";
+      if (q.buy) {
+        q.it = q.buy;
+        q.buy = "";
+        q.to = q.then;
+        X2.yr = (X2.yr || 0) + 1;
+        sx2();
+        go2(q.to);
+        setTimeout(() => sfx("trunk", 0.7), 400);
+        return '<div class="got rg"><b>' + esc(q.it.replace(/^./, (x) => x.toLocaleUpperCase("tr-TR"))) + Lz(" bagajda", " in the trunk") + "</b><span>" + Lz("Sırada: ", "Next: ") + esc(q.to) + "</span></div>";
+      }
       X2.q = null;
       X2.qn = (X2.qn || 0) + 1;
       money += q.fee;
       sx2();
       setTimeout(() => sfx("cash", 0.5), 300);
-      toast(q.it ? "✅ " + q.nm + "'in emaneti " + ek(c, "e") + " ulaştı +" + nf0(q.fee) + " ₺" : "✅ " + q.nm + " " + ek(c, "de") + " indi, teşekkür etti +" + nf0(q.fee) + " ₺");
+      return '<div class="got rg"><b>' + (q.it ? esc(q.it.replace(/^./, (x) => x.toLocaleUpperCase("tr-TR"))) + Lz(" yerine ulaştı", " delivered") : esc(q.nm) + Lz(" çok sevindi", " is delighted")) + "</b><span>+" + nf0(q.fee) + " ₺</span></div>";
+    };
+    const arrive = (c) => {
+      const q = X2.q;
+      if (!q || q.to !== c) return;
+      toast(c + ": " + DSC[c][2] + Lz(", yolun sağında", ", on the right"));
     };
     {
       const u0 = update;
@@ -20556,7 +20578,7 @@
     }
     [1, 10, 25, 50, 81, N].forEach((n) => AC.push({ id: "dk" + n, t: n === N ? "Türkiye'nin tamamını keşfettin" : n + " şehirde keşif yap", f: () => cnt() >= n }));
     DRG.forEach((r) => AC.push({ id: "dr" + r[0], t: r[0] + " bölgesini tamamla", f: () => !!(X2.reg && X2.reg[r[0]]) }));
-    AC.push({ id: "dq5", t: "5 yolcuyu veya emaneti ulaştır", f: () => (X2.qn || 0) >= 5 }, { id: "dq25", t: "25 yolcuyu veya emaneti ulaştır", f: () => (X2.qn || 0) >= 25 }, { id: "dz20", t: "20 bilgi sorusunu doğru cevapla", f: () => (X2.qz ? X2.qz.d : 0) >= 20 });
+    AC.push({ id: "dq5", t: "5 yolcuyu veya emaneti ulaştır", f: () => (X2.qn || 0) >= 5 }, { id: "dq25", t: "25 yolcuyu veya emaneti ulaştır", f: () => (X2.qn || 0) >= 25 }, { id: "dy10", t: "10 yerel ürün topla", f: () => (X2.yr || 0) >= 10 });
 
     /* gezi defteri */
     akAlbum = (box) => {
@@ -20602,7 +20624,7 @@
       box.appendChild(h);
     };
     akCount = () => cnt() + "/" + N;
-    akQuest = () => (X2.q ? (X2.q.it ? "Emanet" : X2.q.nm) + " → " + X2.q.to : "");
+    akQuest = () => (X2.q ? (X2.q.buy ? X2.q.buy.replace(/^./, (x) => x.toLocaleUpperCase("tr-TR")) : X2.q.it ? "Teslim et" : X2.q.nm) + " → " + X2.q.to : "");
 
     const AKI2 = {};
     for (const [k, d] of [["high", "M13,4.8C9,4.8 9,19.2 13,19.2C17,19.2 22,16.5 22,12C22,7.5 17,4.8 13,4.8M13.1,17.2C12.7,16.8 12,15 12,12C12,9 12.7,7.2 13.1,6.8C16,6.9 20,8.7 20,12C20,15.3 16,17.1 13.1,17.2M2,5H9.5C9.3,5.4 9,5.8 8.9,6.4C8.8,6.6 8.8,6.8 8.7,7H2V5M8,11H2V9H8.2C8.1,9.6 8.1,10.3 8,11M8.7,17C8.9,17.8 9.2,18.4 9.6,19H2.1V17H8.7M8.2,15H2V13H8C8.1,13.7 8.1,14.4 8.2,15Z"], ["hand", "M12,3C7,3 3,7 3,12C3,17 7,21 12,21C17,21 21,17 21,12C21,7 17,3 12,3M12,19C8.1,19 5,15.9 5,12C5,8.1 8.1,5 12,5C15.9,5 19,8.1 19,12C19,15.9 15.9,19 12,19M20.5,20.5C22.7,18.3 24,15.3 24,12C24,8.7 22.7,5.7 20.5,3.5L19.4,4.6C21.3,6.5 22.5,9.1 22.5,12C22.5,14.9 21.3,17.5 19.4,19.4L20.5,20.5M4.6,19.4C2.7,17.5 1.5,14.9 1.5,12C1.5,9.1 2.7,6.5 4.6,4.6L3.5,3.5C1.3,5.7 0,8.7 0,12C0,15.3 1.3,18.3 3.5,20.5L4.6,19.4M9.5,7V17H11.5V13H13.5A2,2 0 0,0 15.5,11V9A2,2 0 0,0 13.5,7H9.5M11.5,9H13.5V11H11.5V9Z"], ["eng", "M7,4V6H10V8H7L5,10V13H3V10H1V18H3V15H5V18H8L10,20H18V16H20V19H23V9H20V12H18V8H12V6H15V4H7Z"], ["crz", "M22,15C22,17.6 20.8,19.9 18.9,21.3L18.4,20.8L16.3,18.7L17.7,17.3L18.9,18.5C19.4,17.8 19.8,16.9 19.9,16H18V14H19.9C19.7,13.1 19.4,12.3 18.9,11.5L17.7,12.7L16.3,11.3L17.5,10.1C16.8,9.6 15.9,9.2 15,9.1V11H13V9.1C12.1,9.3 11.3,9.6 10.5,10.1L13.5,13.1C13.7,13.1 13.8,13 14,13A2,2 0 0,1 16,15A2,2 0 0,1 14,17A2,2 0 0,1 12,15C12,14.8 12,14.7 12.1,14.5L9.1,11.5C8.6,12.2 8.2,13.1 8.1,14H10V16H8.1C8.3,16.9 8.6,17.7 9.1,18.5L10.3,17.3L11.7,18.7L9.1,21.3C7.2,19.9 6,17.6 6,15A8,8 0 0,1 14,7A8,8 0 0,1 22,15M6.7,5.3L3.4,2L2,3.4L5.3,6.7L4,8H8V4L6.7,5.3Z"], ["fuel", "M18,10A1,1 0 0,1 17,9A1,1 0 0,1 18,8A1,1 0 0,1 19,9A1,1 0 0,1 18,10M12,10H6V5H12M19.77,7.23L19.78,7.22L16.06,3.5L15,4.56L17.11,6.67C16.17,7 15.5,7.93 15.5,9A2.5,2.5 0 0,0 18,11.5C18.36,11.5 18.69,11.42 19,11.29V18.5A1,1 0 0,1 18,19.5A1,1 0 0,1 17,18.5V14C17,12.89 16.1,12 15,12H14V5C14,3.89 13.1,3 12,3H6C4.89,3 4,3.89 4,5V21H14V13.5H15.5V18.5A2.5,2.5 0 0,0 18,21A2.5,2.5 0 0,0 20.5,18.5V9C20.5,8.31 20.22,7.68 19.77,7.23Z"]]) AKI2[k] = new Path2D(d);
@@ -20613,7 +20635,7 @@
       cockpit = function (bob) {
         const a = A3(),
           ct = cabT(),
-          im = a && a.cab(W / H, Math.round(H * Math.min(2, devicePixelRatio || 1)), ct, vcol),
+          im = a && a.cab(W / H, Math.round(H * Math.min(2, devicePixelRatio || 1)), ct, vcol, rhd ? 1 : -1),
           wl = im && a.wheel(ct, ZCH.skin, ZCH.shirt);
         if (!im || !wl) return c0(bob);
         const sh = shake ? (Math.random() - 0.5) * shake * 5 : 0,
@@ -20631,7 +20653,7 @@
         cx.drawImage(im, -3, -3, W + 6, H + 6);
         if (!(X2.mod && X2.mod.f))
           for (const s of [1]) {
-            const x = W / 2 + s * W * 0.235,
+            const x = W * 0.735,
               y = H * 0.44,
               h = H * 0.23;
             cx.strokeStyle = "#dfe4e8";
@@ -20649,8 +20671,8 @@
         mirDraw(W / 2 - W * 0.105, H * 0.065, W * 0.21, H * 0.1, 1);
         if (!lost.includes("mirror")) mirDraw(W * 0.105, H * 0.41, W * 0.085, H * 0.17, -1);
         mirDraw(W * 0.81, H * 0.41, W * 0.085, H * 0.17, 1);
-        /* gösterge ekranı */
-        const X = W / 2,
+        /* gösterge ekranı: sürücü tarafında */
+        const X = W * (ct === "emektar" ? (rhd ? 0.63 : 0.37) : 0.5),
           Y = H * 0.855,
           u = H * 0.01;
         if (ct === "emektar") retroDials(X, Y, u, k);
@@ -21910,6 +21932,7 @@
     X2.wr = X2.wr || {};
     const at = (i) => (((i - WA) % W0) + W0) % W0 === 0,
       key = (i) => Math.round(i - (route ? route.start / SL : 0)) + (route ? route.from + route.to : ""),
+      wrk = (akWreck = (i) => at(i) && !X2.wr[key(i)]),
       near = () => {
         const p = pos / SL;
         for (let i = Math.floor(p) - 6; i < p + 8; i++) if (at(i) && !X2.wr[key(i)]) return i;
@@ -21976,7 +21999,7 @@
         if (!m) return;
         const used = X2.wr[key(i)],
           h = hs(i * 7 + 3),
-          o = m.vehicle("emektar", CL[Math.floor(h * 4)], false, h < 0.5 ? 3 : -3, JSON.stringify({ o: 1, f: 0, r: 0, p: "HURDA", x: used ? "bumper,lampL,lampR,mirror,door" : "mirror" }), false),
+          o = m.vehicle("emektar", CL[Math.floor(h * 4)], false, h < 0.5 ? 3 : -3, JSON.stringify({ o: 1, f: 0, r: 0, p: "HURDA", q: 512, x: used ? "bumper,lampL,lampR,mirror,door" : "mirror" }), false),
           X = a.sx + 1.5 * w;
         if (!o) return;
         cx.__k = cv.width / W;
@@ -22056,6 +22079,778 @@
         }
       } catch (e) {}
     }, 150);
+  }
+
+  /* ===== v82: gerçek yol çalışması, bariyer, hayvanlar ve yeni navigasyon ===== */
+  {
+    const Lz = (a, b) => (LANG === "en" ? b : a),
+      MM = 0.19;
+    /* yol çalışması: her 50 parçalık bölümde önce levhalar, sonra koniler, baraj ve beton bariyer */
+    const zone = (q) => {
+      const b = Math.floor(q / 50);
+      if (hs(b + 211) < 0.93 || akNear(q) || !route || q < route.start / SL + 260) return null;
+      return { m: mod(q, 50), r: hs(b + 5) < 0.62 };
+    };
+    roadAt = function (q) {
+      const z = zone(q);
+      if (!z) return [];
+      const o = [],
+        m = z.m,
+        s = z.r ? 1 : -1,
+        cx0 = 0.54;
+      if (m === 2) o.push({ n: 0, k: "rsign", v: 0, x: 1.14, r: 0 });
+      if (m === 8) o.push({ n: 0, k: "rsign", v: 1, x: 1.14, r: 0 });
+      if (m >= 14 && m <= 22 && m % 2 === 0) o.push({ n: 1, k: "cone", x: cx0 + s * (0.44 - (m - 14) * 0.05), r: 0.08 });
+      if (m === 24) o.push({ n: 2, k: "barr", x: cx0 + s * 0.23, r: 0.2 });
+      if (m >= 25 && m <= 38) o.push({ n: 3, k: "jers", x: cx0 + s * 0.05, r: 0.075, s });
+      if (m === 30 || m === 35) o.push({ n: 4, k: "drum", x: cx0 + s * 0.3, r: 0.09 });
+      if (m === 39) o.push({ n: 5, k: "drum", x: cx0 + s * 0.06, r: 0.09 });
+      return o;
+    };
+    /* hayvanlar: yolda gezinir, kornadan kaçar, çarpılınca olduğu yere düşüp kalır */
+    const AN = ["🐄", "🐑", "🐕", "🦌", "🐐"],
+      AD = [["İneğe", "a cow", 48, 1.15], ["Koyuna", "a sheep", 26, 0.9], ["Köpeğe", "a dog", 15, 0.7], ["Geyiğe", "a deer", 38, 1], ["Keçiye", "a goat", 24, 0.85]],
+      dead = new Map(),
+      flee = new Map();
+    animAt = function (q) {
+      if (!X2.tutDone || mod(q, 90) !== 41 || hs(Math.floor(q / 90) + 303) < 0.88 || zone(q)) return null;
+      const v = Math.floor(hs(q + 9) * 5),
+        o = { n: 5, k: "animal", e: AN[v], v, q, r: 0.12 + AD[v][3] * 0.05 };
+      if (dead.has(q)) return Object.assign(o, { x: dead.get(q).x, d: dead.get(q).d, dead: 1, r: 0 });
+      const ph = tt * 0.32 + q,
+        f = flee.get(q);
+      o.x = Math.sin(ph) * 0.6 + 0.2;
+      o.d = Math.cos(ph) > 0 ? 1 : -1;
+      o.still = Math.abs(Math.cos(ph)) < 0.3;
+      if (f) {
+        o.d = f.d;
+        o.x = f.x + f.d * (tt - f.t) * 0.85;
+        o.still = 0;
+        o.run = 1;
+        if (Math.abs(o.x) > 3) return null;
+      }
+      return o;
+    };
+    akObs = function (o, X, Yg, w, hit) {
+      const a = A3();
+      if (!a) return false;
+      const M1 = w * MM;
+      if (M1 < 1.2) return true;
+      cx.fillStyle = "rgba(0,0,0,.28)";
+      cx.beginPath();
+      cx.ellipse(X, Yg, M1 * (o.k === "barr" ? 1 : o.k === "jers" ? 0.42 : o.k === "animal" ? 0.8 : 0.3), M1 * 0.1, 0, 0, 6.3);
+      cx.fill();
+      cx.__k = cv.width / W;
+      let p;
+      if (o.k === "animal") {
+        p = a.prop("animal", o.v, 0, o.dead ? { d: o.d, f: 1 } : { d: o.d, w: o.still ? 0 : ((Math.floor(tt * (o.run ? 14 : 6)) % 6) / 6) * 6.28 });
+        if (p) a.put(cx, p, X, Yg, M1);
+        return true;
+      } else p = a.prop("obs", o.v || 0, 0, { k: o.k });
+      if (!p) return true;
+      if (hit && o.k !== "jers") {
+        /* devrilmiş halde yatar */
+        cx.save();
+        cx.translate(X + M1 * 0.2, Yg - M1 * 0.12);
+        cx.rotate(1.45);
+        a.put(cx, p, 0, M1 * 0.1, M1);
+        cx.restore();
+      } else a.put(cx, p, X, Yg, M1);
+      if (o.k === "barr" || o.k === "drum") {
+        /* yanıp sönen uyarı lambası */
+        if (!hit && Math.sin(tt * 6 + o.n) > 0.2) {
+          const g0 = cx.globalCompositeOperation;
+          cx.globalCompositeOperation = "lighter";
+          for (const s of o.k === "barr" ? [-0.8, 0.8] : [0]) {
+            const r = M1 * 0.5;
+            cx.drawImage(akGlow("255,160,30"), X + s * M1 - r, Yg - M1 * (o.k === "barr" ? 1.27 : 1.08) - r, r * 2, r * 2);
+          }
+          cx.globalCompositeOperation = g0;
+        }
+      }
+      return true;
+    };
+    {
+      const h0 = hitObj;
+      hitObj = function (o) {
+        const v = speed / MS;
+        if (o.k === "animal") {
+          const A = AD[o.v];
+          dead.set(o.q, { x: o.x, d: o.d });
+          dmg = Math.min(100, dmg + A[2] * Math.min(1.35, 0.35 + v));
+          speed *= A[2] > 30 ? 0.25 : 0.5;
+          shake = 1.4;
+          if (v > 0.35 && A[2] > 20) dropPart();
+          if (v > 0.55 && A[2] > 30) startSpin(1);
+          thump();
+          toast("💥 " + Lz(A[0] + " çarptın, araba ağır hasarlı", "You hit " + A[1] + ", heavy damage"));
+        } else if (o.k === "drum") {
+          speed *= 0.85;
+          shake = 0.5;
+          dmg = Math.min(100, dmg + 2 * v);
+          toast(Lz("Uyarı varili devrildi", "Warning drum knocked over"));
+        } else if (o.k === "barr") {
+          speed *= 0.45;
+          shake = 1;
+          dmg = Math.min(100, dmg + 12 * v);
+          thump();
+          toast(Lz("Yol barajına çarptın", "You hit the road barrier"));
+        } else if (o.k === "jers") {
+          const d = px >= o.x ? 1 : -1;
+          px = o.x + d * 0.13;
+          speed *= 0.8;
+          shake = 0.8;
+          dmg = Math.min(100, dmg + 6 * v);
+          thump();
+          if (window.__sfx) window.__sfx.sfx("skid", 0.4, 0.8);
+        } else h0(o);
+      };
+    }
+
+    /* çelik oto korkuluk: virajların dışında ve bazı düz bölümlerde */
+    const rail = (i) => {
+      if (akNear(i) || fy || !route || i < route.start / SL + 240 || window.__akCity) return 0;
+      for (let k = -3; k <= 3; k++) if (mod(i + k - 700, 1500) === 0) return 0;
+      const st1 = mod(i - ZS, STN);
+      if (st1 < 70 || st1 > STN - 20) return 0;
+      const c = curve(i);
+      if (Math.abs(c) > 1.1) return c > 0 ? -1 : 1;
+      return hs(Math.floor(i / 90) + 71) > 0.72 ? 1 : 0;
+    };
+    {
+      const x0 = x3Seg;
+      x3Seg = function (i, a, Yg, w) {
+        const s0 = segs[0],
+          s = s0 && segs[i - s0.i],
+          sd = w > 12 ? rail(i) : 0;
+        if (sd && s && s.a && s.b && s.b.sw > 0) {
+          const xr = 1.2 * sd,
+            A = s.a,
+            B = s.b,
+            xa = A.sx + xr * A.sw,
+            xb = B.sx + xr * B.sw,
+            q = (y0, y1, c) => {
+              cx.fillStyle = c;
+              cx.beginPath();
+              cx.moveTo(xa, A.sy - A.sw * y0);
+              cx.lineTo(xb, B.sy - B.sw * y0);
+              cx.lineTo(xb, B.sy - B.sw * y1);
+              cx.lineTo(xa, A.sy - A.sw * y1);
+              cx.fill();
+            },
+            nt = NF > 0.4;
+          cx.fillStyle = nt ? "#3b4045" : "#6f767c";
+          cx.fillRect(xb - B.sw * 0.012, B.sy - B.sw * 0.15, B.sw * 0.024, B.sw * 0.15);
+          q(0.155, 0.128, nt ? "#6d747b" : "#d5dbdf");
+          q(0.128, 0.112, nt ? "#33383d" : "#7e868c");
+          q(0.112, 0.085, nt ? "#5d646a" : "#bcc3c8");
+          q(0.085, 0.074, nt ? "#2b2f33" : "#6c7379");
+          if (i % 4 === 0 && w > 26) {
+            cx.fillStyle = sd > 0 ? "#ff4436" : "#ffffff";
+            cx.fillRect(xb - B.sw * 0.014, B.sy - B.sw * 0.126, B.sw * 0.028, B.sw * 0.018);
+          }
+        }
+        x0(i, a, Yg, w);
+      };
+    }
+    let lastS = 0;
+    {
+      const u0 = update;
+      update = function (dt) {
+        u0(dt);
+        if (!play || fy || G.dataset.s || !(dt > 0)) return;
+        const i = Math.floor(pos / SL),
+          sd = rail(i);
+        /* korkuluğa sürtünme */
+        if (!foot && sd && px * sd > 1.06) {
+          px = 1.06 * sd;
+          if (speed > MS * 0.08) {
+            speed = Math.max(MS * 0.08, speed - MS * 0.55 * dt);
+            dmg = Math.min(99, dmg + dt * 5 * (speed / MS));
+            shake = Math.max(shake, 0.35);
+            akEmit("spark", W / 2 + sd * W * 0.09, H * 0.86, W * 0.1, 1);
+            if (tt - lastS > 0.5) {
+              lastS = tt;
+              if (window.__sfx) window.__sfx.sfx("impact", 0.45, 1.2);
+            }
+          }
+        }
+        /* korna hayvanı kaçırır, uzakta kalan kayıtlar silinir */
+        if (keys.hn && !foot && !akFlt("horn"))
+          for (let q = i; q < i + 30; q++) {
+            const o = mod(q, 90) === 41 && !dead.has(q) && !flee.has(q) && animAt(q);
+            if (o) flee.set(q, { t: tt, x: o.x, d: o.x > 0.15 ? 1 : -1 });
+          }
+        if (dead.size > 40) dead.clear();
+        if (flee.size > 40) flee.clear();
+        /* trafik kapalı şeritten çıkar */
+        for (const c of cars) {
+          if (c.chase || c.wreck) continue;
+          const q = Math.floor(c.z / SL);
+          let z = null;
+          for (let k = 0; k < 16 && !z; k += 4) {
+            const t = zone(q + k);
+            if (t && t.m >= 12 && t.m < 41) z = t;
+          }
+          if (!z) continue;
+          const tx = z.r ? 0.34 : 0.74;
+          if (Math.abs(c.x - tx) > 0.02) c.x += Math.sign(tx - c.x) * Math.min(Math.abs(tx - c.x), dt * 0.3);
+          c.ch = null;
+        }
+      };
+    }
+
+    /* ---------- navigasyon ---------- */
+    akGeo = () => {
+      const nh = Math.round(Math.min(H * 0.335, W * 0.3)),
+        nw = Math.round(nh * 0.68);
+      return { nw, nh, sh: 2, x: Math.round(W * (rhd ? 0.4 : 0.6) - nw / 2), y: Math.round(H * 0.8 - nh) };
+    };
+    const kmT = (k) => (k < 1 ? Math.max(50, Math.round((k * 1000) / 50) * 50) + " m" : k.toFixed(k < 10 ? 1 : 0).replace(".", LANG === "en" ? "." : ",") + " km");
+    /* sıradaki olay: tür, uzaklık (km), yazı */
+    const next = () => {
+      const p = Math.floor(pos / SL),
+        L = [];
+      if (JN.cur) L.push(["fork", (JN.cur.z - pos) / UPK, Lz("Kavşak", "Junction")]);
+      for (const q of akSpots()) if (q.i > p) L.push(["spot", (q.i - p) / 40, X2.disc && X2.disc[q.c] ? q.c : DSC[q.c][2]]);
+      for (let q = p + 4; q < p + 140; q++) {
+        const z = zone(q);
+        if (z && z.m === 14) {
+          L.push(["work", (q - p) / 40, z.r ? Lz("Sağ şerit kapalı", "Right lane closed") : Lz("Sol şerit kapalı", "Left lane closed")]);
+          break;
+        }
+      }
+      for (let q = p + 3; q < p + 160; q += 3) {
+        const c = curve(q);
+        if (Math.abs(c) > 1.3) {
+          L.push([c > 0 ? "r" : "l", (q - p) / 40, Math.abs(c) > 2.2 ? (c > 0 ? Lz("Sert sağ viraj", "Sharp right") : Lz("Sert sol viraj", "Sharp left")) : c > 0 ? Lz("Sağ viraj", "Right bend") : Lz("Sol viraj", "Left bend")]);
+          break;
+        }
+      }
+      for (let q = p + 2; q < p + 160; q++)
+        if (mod(q - 700, 1500) === 0) {
+          L.push(["train", (q - p) / 40, Lz("Hemzemin geçit", "Level crossing")]);
+          break;
+        }
+      const st1 = ZS + 30 + Math.ceil((p - ZS - 30) / STN) * STN;
+      if (fuel < TANK * 0.45) L.push(["fuel", (st1 - p) / 40, Lz("Akaryakıt", "Fuel")]);
+      if (lost.length) for (let q = p + 4; q < p + 460; q++) if (akWreck(q)) { L.push(["part", (q - p) / 40, Lz("Hurda araba", "Wrecked car")]); break; }
+      L.push(["end", Math.max(0, (route.start + route.len - pos) / UPK), route.to]);
+      return L.filter((q) => q[1] >= 0).sort((a, b) => a[1] - b[1]);
+    };
+    const icon = (k, x, y, s) => {
+      cx.save();
+      cx.translate(x, y);
+      cx.strokeStyle = cx.fillStyle = "#fff";
+      cx.lineWidth = s * 0.17;
+      cx.lineJoin = cx.lineCap = "round";
+      const P = (a, c) => {
+        cx.beginPath();
+        a.forEach((q, i) => (i ? cx.lineTo(q[0] * s, q[1] * s) : cx.moveTo(q[0] * s, q[1] * s)));
+        c ? cx.fill() : cx.stroke();
+      };
+      if (k === "l" || k === "r") {
+        cx.scale(k === "l" ? -1 : 1, 1);
+        cx.beginPath();
+        cx.moveTo(-s * 0.25, s * 0.45);
+        cx.quadraticCurveTo(-s * 0.25, -s * 0.12, s * 0.2, -s * 0.12);
+        cx.stroke();
+        P([[0.12, -0.42], [0.5, -0.12], [0.12, 0.18]], 1);
+      } else if (k === "fork") {
+        P([[0, 0.45], [0, 0.05], [-0.3, -0.25]]);
+        P([[0, 0.05], [0.3, -0.25]]);
+        P([[-0.5, -0.1], [-0.42, -0.46], [-0.1, -0.36]], 1);
+        P([[0.5, -0.1], [0.42, -0.46], [0.1, -0.36]], 1);
+      } else if (k === "work" || k === "train") {
+        cx.lineWidth = s * 0.12;
+        P([[0, -0.42], [0.46, 0.38], [-0.46, 0.38], [0, -0.42]]);
+        P([[0, -0.12], [0, 0.12]]);
+        cx.beginPath();
+        cx.arc(0, s * 0.26, s * 0.07, 0, 6.3);
+        cx.fill();
+      } else if (k === "fuel") {
+        cx.scale(s / 24, s / 24);
+        cx.translate(-12, -12);
+        cx.fill(FP);
+      } else {
+        cx.beginPath();
+        cx.arc(0, -s * 0.12, s * 0.3, 0, 6.3);
+        cx.fill();
+        P([[-0.26, 0.02], [0, 0.48], [0.26, 0.02]], 1);
+        cx.fillStyle = "#0b6b3a";
+        cx.beginPath();
+        cx.arc(0, -s * 0.12, s * 0.12, 0, 6.3);
+        cx.fill();
+      }
+      cx.restore();
+    };
+    const FP = new Path2D("M18,10A1,1 0 0,1 17,9A1,1 0 0,1 18,8A1,1 0 0,1 19,9A1,1 0 0,1 18,10M12,10H6V5H12M19.8,7.2L16.1,3.5L15,4.6L17.1,6.7C16.2,7 15.5,7.9 15.5,9A2.5,2.5 0 0,0 18,11.5C18.4,11.5 18.7,11.4 19,11.3V18.5A1,1 0 0,1 18,19.5A1,1 0 0,1 17,18.5V14C17,12.9 16.1,12 15,12H14V5C14,3.9 13.1,3 12,3H6C4.9,3 4,3.9 4,5V21H14V13.5H15.5V18.5A2.5,2.5 0 0,0 18,21A2.5,2.5 0 0,0 20.5,18.5V9C20.5,8.3 20.2,7.7 19.8,7.2Z");
+    const box = (x, y, w, h, r, c) => {
+      cx.fillStyle = c;
+      cx.beginPath();
+      cx.roundRect(x, y, w, h, r);
+      cx.fill();
+    };
+    const txt = (t, x, y, s, c, al, mw, wg) => {
+      cx.font = (wg || 700) + " " + s + "px AK,system-ui,sans-serif";
+      cx.textAlign = al || "left";
+      cx.textBaseline = "middle";
+      cx.fillStyle = c;
+      cx.fillText(t, x, y, mw);
+    };
+    navDraw3 = function () {
+      const { nw, nh, sh, x, y } = phoneGeo(),
+        b = Math.max(3, nw * 0.045),
+        nt = NF > 0.4;
+      NAVR = { x, y, nw, nh, sh, z: null, s: null };
+      cx.save();
+      /* tutucu ve telefon gövdesi */
+      cx.fillStyle = "#1b1d20";
+      cx.fillRect(x + nw * 0.44, y + nh, nw * 0.12, H * 0.09);
+      box(x - b * 1.6, y + nh * 0.62, nw + b * 3.2, nh * 0.09, b, "#24272b");
+      const g = cx.createLinearGradient(x - b, 0, x + nw + b, 0);
+      g.addColorStop(0, "#6b7075");
+      g.addColorStop(0.12, "#23262a");
+      g.addColorStop(0.88, "#17191c");
+      g.addColorStop(1, "#575c61");
+      box(x - b, y - b, nw + 2 * b, nh + 2 * b, nw * 0.13, g);
+      cx.beginPath();
+      cx.roundRect(x, y, nw, nh, nw * 0.09);
+      cx.clip();
+      cx.fillStyle = nt ? "#1d2630" : "#e6ebe3";
+      cx.fillRect(x, y, nw, nh);
+      if (akFlt("nav") && Math.sin(tt * 2.1) < 0.93) {
+        txt(Lz("Sinyal yok", "No signal"), x + nw / 2, y + nh * 0.46, nw * 0.13, nt ? "#cfd6db" : "#444", "center");
+        cx.restore();
+        return;
+      }
+      /* harita: yolun önündeki gerçek virajlar */
+      const mt = y + nh * 0.27,
+        mb = y + nh * 0.8,
+        N1 = 130,
+        p0 = pos / SL,
+        pts = [];
+      let dx = 0,
+        X = 0;
+      for (let k = 0; k <= N1; k += 2) {
+        pts.push(X);
+        dx += curve(Math.floor(p0 + k)) * 0.05;
+        dx *= 0.985;
+        X += dx;
+      }
+      const pt = (j) => {
+        const u = (j * 2) / N1,
+          v = 1 - Math.pow(1 - u, 1.7),
+          sc = 1 - v * 0.55;
+        return [x + nw / 2 + Math.max(-nw * 0.42, Math.min(nw * 0.42, pts[j] * nw * 0.012 * sc)), mb - (mb - mt) * v, sc];
+      };
+      const wat = bio(Math.floor(p0)) === 0;
+      if (wat) {
+        cx.fillStyle = nt ? "#17374c" : "#a9d3ea";
+        cx.fillRect(x, mt, nw * 0.2, mb - mt);
+      }
+      cx.strokeStyle = nt ? "#2c3945" : "#d2d9cd";
+      cx.lineWidth = nw * 0.03;
+      for (let k = 0; k < 5; k++) {
+        const yy = mt + (((k / 5 + ((p0 / 60) % 0.2)) % 1) * (mb - mt));
+        cx.beginPath();
+        cx.moveTo(x, yy + nh * 0.03);
+        cx.lineTo(x + nw, yy - nh * 0.03);
+        cx.stroke();
+      }
+      const line = (wd, c) => {
+        cx.strokeStyle = c;
+        cx.lineCap = cx.lineJoin = "round";
+        for (let j = pts.length - 1; j > 0; j--) {
+          const A = pt(j),
+            B = pt(j - 1);
+          cx.lineWidth = wd * nw * B[2];
+          cx.beginPath();
+          cx.moveTo(A[0], A[1]);
+          cx.lineTo(B[0], B[1]);
+          cx.stroke();
+        }
+      };
+      line(0.17, nt ? "#0d1217" : "#ffffff");
+      line(0.115, "#2f7bff");
+      const L = next();
+      for (const q of L.slice().reverse()) {
+        const sg = q[1] * 40;
+        if (sg > N1 - 4 || q[0] === "l" || q[0] === "r") continue;
+        const P = pt(Math.max(0, Math.round(sg / 2))),
+          c = { spot: "#8a4f22", work: "#f08c00", train: "#d02525", fuel: "#0b6b3a", part: "#c98a10", end: "#d02525", fork: "#5b3fa0" }[q[0]],
+          r = nw * 0.075;
+        cx.fillStyle = "#fff";
+        cx.beginPath();
+        cx.arc(P[0], P[1], r * 1.2, 0, 6.3);
+        cx.fill();
+        cx.fillStyle = c;
+        cx.beginPath();
+        cx.arc(P[0], P[1], r, 0, 6.3);
+        cx.fill();
+      }
+      /* araç oku */
+      {
+        const P = pt(0),
+          s = nw * 0.12;
+        cx.fillStyle = "rgba(47,123,255,.25)";
+        cx.beginPath();
+        cx.arc(P[0], P[1] - s * 0.2, s * 1.5, 0, 6.3);
+        cx.fill();
+        cx.fillStyle = "#fff";
+        cx.strokeStyle = "#174ea6";
+        cx.lineWidth = s * 0.16;
+        cx.beginPath();
+        cx.moveTo(P[0], P[1] - s * 1.15);
+        cx.lineTo(P[0] + s * 0.78, P[1] + s * 0.62);
+        cx.lineTo(P[0], P[1] + s * 0.22);
+        cx.lineTo(P[0] - s * 0.78, P[1] + s * 0.62);
+        cx.closePath();
+        cx.stroke();
+        cx.fill();
+      }
+      /* hız sınırı */
+      {
+        const lim1 = zone(Math.floor(p0)) ? 50 : window.__akCity ? 70 : 0,
+          r = nw * 0.125;
+        if (lim1) {
+          const X1 = x + nw - r * 1.5,
+            Y1 = mb - r * 1.4;
+          cx.fillStyle = "#d02525";
+          cx.beginPath();
+          cx.arc(X1, Y1, r, 0, 6.3);
+          cx.fill();
+          cx.fillStyle = "#fff";
+          cx.beginPath();
+          cx.arc(X1, Y1, r * 0.76, 0, 6.3);
+          cx.fill();
+          txt(String(lim1), X1, Y1 + r * 0.06, r * 0.95, "#111", "center");
+        }
+      }
+      /* üst yönerge */
+      const n = L[0],
+        th = nh * 0.27;
+      cx.fillStyle = n[0] === "work" || n[0] === "train" ? "#b34700" : n[0] === "spot" ? "#6b3f1d" : "#0b6b3a";
+      cx.fillRect(x, y, nw, th);
+      icon(n[0], x + nw * 0.17, y + th * 0.52, nw * 0.25);
+      txt(kmT(n[1]), x + nw * 0.35, y + th * 0.36, nw * 0.19, "#fff", "left", nw * 0.62);
+      txt(n[2], x + nw * 0.35, y + th * 0.72, nw * 0.125, "#e2efe7", "left", nw * 0.62);
+      /* alt bilgi */
+      const by = mb,
+        bh = y + nh - mb;
+      cx.fillStyle = nt ? "#10151a" : "#ffffff";
+      cx.fillRect(x, by, nw, bh);
+      const J = JN.cur;
+      if (J && (J.z - pos) / UPK < 8) {
+        /* kavşakta yön seçimi */
+        const w1 = nw / 3;
+        [["L", J.L, J.Lk], ["S", route.to, null], ["R", J.R, J.Rk]].forEach((q, i) => {
+          const on = !!q[1];
+          box(x + i * w1 + 2, by - bh * 0.35, w1 - 4, bh * 1.3, 4, on ? (i === 1 ? "#0b6b3a" : "#0b4ea2") : "#59636b");
+          icon(i === 1 ? "end" : i ? "r" : "l", x + (i + 0.5) * w1, by + bh * 0.05, nw * 0.13);
+          if (on) txt(q[1], x + (i + 0.5) * w1, by + bh * 0.62, nw * 0.095, "#fff", "center", w1 - 7);
+        });
+        NAVR.z = [
+          [x, by - bh * 0.4, w1, bh * 1.4, J.L ? "L" : ""],
+          [x + w1, by - bh * 0.4, w1, bh * 1.4, "S"],
+          [x + 2 * w1, by - bh * 0.4, w1, bh * 1.4, J.R ? "R" : ""],
+          [x, y, nw, th, "O"],
+        ];
+      } else {
+        const km = Math.max(0, (route.start + route.len - pos) / UPK);
+        txt(etaTxt(etaMin()), x + nw * 0.07, by + bh * 0.34, nw * 0.16, nt ? "#5fd694" : "#0b7a3f", "left", nw * 0.48);
+        txt(Math.round(km) + " km", x + nw * 0.93, by + bh * 0.34, nw * 0.14, nt ? "#e8ecef" : "#23282c", "right", nw * 0.4);
+        txt(route.to, x + nw * 0.07, by + bh * 0.74, nw * 0.11, nt ? "#9aa5ad" : "#5a6369", "left", nw * 0.86, 500);
+      }
+      /* ekran yansıması */
+      cx.fillStyle = "rgba(255,255,255,.06)";
+      cx.beginPath();
+      cx.moveTo(x, y);
+      cx.lineTo(x + nw * 0.55, y);
+      cx.lineTo(x + nw * 0.1, y + nh);
+      cx.lineTo(x, y + nh);
+      cx.fill();
+      cx.restore();
+    };
+  }
+
+  /* ===== v83: keşif yerinde yürüme ve yola savrulan gerçek parçalar ===== */
+  {
+    const Lz = (a, b) => (LANG === "en" ? b : a),
+      S = (k, v, r) => window.__sfx && window.__sfx.sfx(k, v, r);
+    /* parçalar sekerek düşer, sonra yolda yatar */
+    akDeb = (d, X, Yg, w) => {
+      const a = A3();
+      if (!a) return false;
+      if (d.t0 == null) d.t0 = tt;
+      const t = tt - d.t0,
+        M1 = w * 0.19,
+        T1 = 1.15,
+        fly = t < T1,
+        h = fly ? Math.abs(Math.sin((t / T1) * Math.PI * 2.5)) * (1 - t / T1) * 1.3 : 0;
+      cx.fillStyle = "rgba(0,0,0," + (0.34 - h * 0.12) + ")";
+      cx.beginPath();
+      cx.ellipse(X, Yg, M1 * (d.k === "bumper" ? 0.95 : d.k === "door" ? 0.62 : 0.26), M1 * 0.11, 0, 0, 6.3);
+      cx.fill();
+      cx.__k = cv.width / W;
+      const p = a.prop("part", 0, 0, { k: d.k, c: d.k === "door" || d.k === "mirror" ? d.c || (d.c = vcol) : 0, r: fly ? 1 + (Math.floor(t * 14) % 7) : 0 });
+      if (p) a.put(cx, p, X, Yg - h * M1, M1);
+      if (fly && h < 0.12 && t > 0.05 && Math.random() < 0.6) akEmit("spark", X, Yg, M1 * 2, 0.8);
+      if (!fly && !lost.includes(d.k)) return true;
+      if (!fly) {
+        /* alınabilir olduğunu gösteren ince halka */
+        cx.strokeStyle = "rgba(255,194,14," + (0.35 + 0.3 * Math.sin(tt * 4)) + ")";
+        cx.lineWidth = Math.max(1, M1 * 0.035);
+        cx.beginPath();
+        cx.ellipse(X, Yg, M1 * (d.k === "bumper" ? 1.05 : d.k === "door" ? 0.8 : 0.42), M1 * (d.k === "bumper" || d.k === "door" ? 0.19 : 0.1), 0, 0, 6.3);
+        cx.stroke();
+      }
+      return true;
+    };
+
+    /* ---------- keşif yerinde yürüme ---------- */
+    const box = document.getElementById("ak-mg");
+    akWalk = (c, end) => {
+      const D1 = DSC[c],
+        q0 = X2.q && X2.q.to === c ? X2.q : null,
+        gift = q0 && q0.buy ? q0.buy : D1[5] ? D1[5] : "",
+        fx = String(D1[4]).split(/(?<=\.)\s+/).filter(Boolean),
+        up = (s) => s.replace(/^./, (x) => x.toLocaleUpperCase("tr-TR"));
+      box.hidden = false;
+      G.classList.add("ak-m");
+      play = false;
+      speed = 0;
+      for (const k in keys) keys[k] = 0;
+      box.innerHTML = '<canvas class="wk"></canvas><button class="wkx">' + Lz("Arabaya dön", "Back to car") + "</button>";
+      const cv1 = box.firstChild,
+        x = cv1.getContext("2d");
+      /* üç durak: bak, dinle, yerel şeyi al */
+      const stops = [
+        { u: 0.3, t: fx[0] || D1[2], n: Lz("İncele", "Look") },
+        { u: 0.72, t: fx[1] || Lz("Burası ", "This is ") + D1[2] + ".", n: Lz("Yaklaş", "Get closer") },
+        { u: 0.5, t: gift ? up(gift) + Lz(" aldın.", " collected.") : Lz("Fotoğrafını çektin.", "You took a photo."), n: D1[3], main: 1 },
+      ];
+      if (fx.length < 2) stops.splice(1, 1);
+      let mx = 0.06,
+        tx = 0.14,
+        tg = null,
+        got = 0,
+        msg = up(D1[2]),
+        mt = 0,
+        fl = 0,
+        over = 0,
+        lt = performance.now(),
+        stp = 0,
+        run = true;
+      const T0 = lt,
+        L = {};
+      const close = (ok) => {
+        if (!run) return;
+        run = false;
+        box.hidden = true;
+        box.innerHTML = "";
+        G.classList.remove("ak-m");
+        tBase = null;
+        play = true;
+        if (ok) end();
+      };
+      box.querySelector(".wkx").onclick = () => close(false);
+      const pick2 = (s) => {
+        s.d = 1;
+        got++;
+        msg = s.t;
+        mt = performance.now();
+        if (s.main) {
+          fl = gift ? 0 : 1;
+          S(gift ? "coins" : "shutter", 0.7);
+        } else S("page", 0.5);
+        if (got === stops.length) over = performance.now() + 2600;
+      };
+      const next = () => stops.find((s) => !s.d && (!s.main || got === stops.length - 1));
+      cv1.onclick = (e) => {
+        if (over) return void (performance.now() - mt > 700 && (over = 1));
+        const r = cv1.getBoundingClientRect(),
+          u = (e.clientX - r.left) / r.width;
+        const s = stops.find((k) => !k.d && Math.abs(k.u - u) < 0.09 && (!k.main || got === stops.length - 1));
+        tg = s || null;
+        tx = s ? s.u : Math.max(0.04, Math.min(0.96, u));
+      };
+      const key = (e) => {
+        if (!run) return removeEventListener("keydown", key, true);
+        if (e.code === "Enter" || e.code === "Space" || e.code === "KeyG") {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (over) over = 1;
+          else if ((tg = next())) tx = tg.u;
+        } else if (e.code === "Escape") close(false);
+      };
+      addEventListener("keydown", key, true);
+      const f = (now) => {
+        if (!run) return;
+        const dt = Math.min(0.05, (now - lt) / 1000),
+          t = (now - T0) / 1000,
+          a = A3(),
+          dp = Math.min(2, devicePixelRatio || 1),
+          W1 = box.clientWidth || W,
+          H1 = box.clientHeight || H,
+          nt = NF > 0.5;
+        lt = now;
+        if (cv1.width !== Math.round(W1 * dp) || cv1.height !== Math.round(H1 * dp)) {
+          cv1.width = Math.round(W1 * dp);
+          cv1.height = Math.round(H1 * dp);
+        }
+        x.setTransform(dp, 0, 0, dp, 0, 0);
+        x.__k = dp;
+        if (a) a.frame(4, nt);
+        const dx = tx - mx,
+          mv = Math.abs(dx) > 0.004;
+        if (mv) {
+          mx += Math.sign(dx) * Math.min(Math.abs(dx), dt * 0.23);
+          stp += dt;
+          if (stp > 0.36) {
+            stp = 0;
+            S("gravel", 0.5, 0.9 + Math.random() * 0.2);
+          }
+        } else if (tg && !tg.d) {
+          pick2(tg);
+          tg = null;
+        }
+        /* gökyüzü, tepeler, zemin */
+        const b = bio(Math.floor(pos / SL)),
+          hz = H1 * 0.55,
+          g = x.createLinearGradient(0, 0, 0, hz);
+        g.addColorStop(0, nt ? "#0b1122" : "#4f90cf");
+        g.addColorStop(1, nt ? "#2a3350" : "#e3eff5");
+        x.fillStyle = g;
+        x.fillRect(0, 0, W1, H1);
+        const pr = (0.5 - mx) * W1 * 0.05;
+        for (const [k, yy, cl] of [[0.4, 0.44, nt ? "#1c2740" : "#a9c3cf"], [0.7, 0.5, nt ? "#18253a" : "#86a98e"]]) {
+          x.fillStyle = cl;
+          x.beginPath();
+          x.moveTo(0, H1);
+          for (let i = 0; i <= 30; i++) x.lineTo((i / 30) * W1, H1 * yy - Math.sin(i * 0.5 * k + 1) * H1 * 0.05 - Math.sin(i * 1.3 * k + pr * 0.02) * H1 * 0.02);
+          x.lineTo(W1, H1);
+          x.fill();
+        }
+        const gr = x.createLinearGradient(0, hz, 0, H1),
+          dry = b === 3 || b === 4;
+        gr.addColorStop(0, nt ? "#1f2b20" : dry ? "#b59a62" : "#7ea45a");
+        gr.addColorStop(1, nt ? "#141c15" : dry ? "#927746" : "#557c3c");
+        x.fillStyle = gr;
+        x.fillRect(0, hz, W1, H1);
+        /* taş döşeli yürüyüş yolu */
+        x.fillStyle = nt ? "#3a3833" : "#b9ad98";
+        x.beginPath();
+        x.moveTo(0, H1 * 0.86);
+        x.lineTo(W1, H1 * 0.86);
+        x.lineTo(W1, H1);
+        x.lineTo(0, H1);
+        x.fill();
+        x.strokeStyle = "rgba(60,48,34,.28)";
+        x.lineWidth = 1.5;
+        for (let r = 0; r < 4; r++)
+          for (let i = -1; i < 18; i++) {
+            const y = H1 * (0.86 + r * 0.04),
+              q = W1 / 15;
+            x.strokeRect(i * q + (r % 2) * q * 0.5 + pr, y, q, H1 * 0.04);
+          }
+        const spr = (k, kind, v, o, X, Y, w) => {
+          const p = (a && a.prop(kind, v, 0, o)) || L[k];
+          if (!p) return;
+          L[k] = p;
+          a.put(x, p, X, Y, w);
+        };
+        const tk = b === 0 ? "palm" : b === 2 || b === 5 ? "pine" : "tree";
+        for (let i = 0; i < 6; i++) spr("t" + i, tk, i % 4, undefined, W1 * [0.02, 0.13, 0.24, 0.79, 0.9, 1][i] + pr * 1.4, H1 * (0.6 + (i % 2) * 0.03), H1 * 0.15);
+        /* yerin kendisi: büyük 3B sahne */
+        const sw = Math.min(W1 * 0.5, H1 * 1.05),
+          sX = W1 * 0.5 + pr * 2;
+        x.fillStyle = "rgba(0,0,0,.22)";
+        x.beginPath();
+        x.ellipse(sX, H1 * 0.83, sw * 0.62, H1 * 0.035, 0, 0, 6.3);
+        x.fill();
+        spr("s", "scene", 0, { k: D1[0], o: D1[1] }, sX, H1 * 0.83, sw);
+        /* duraklar */
+        const nx = next();
+        for (const s of stops) {
+          if (s.d || (s.main && got < stops.length - 1)) continue;
+          const X = W1 * s.u,
+            Y = H1 * 0.9,
+            pu = 1 + Math.sin(t * 4) * 0.08;
+          x.strokeStyle = "rgba(255,194,14," + (0.6 + 0.3 * Math.sin(t * 4)) + ")";
+          x.lineWidth = 3.5;
+          x.beginPath();
+          x.ellipse(X, Y, H1 * 0.085 * pu, H1 * 0.024 * pu, 0, 0, 6.3);
+          x.stroke();
+          if (s === nx || stops.length) {
+            x.font = "700 " + Math.max(15, H1 * 0.044) + "px AK,system-ui,sans-serif";
+            const w = x.measureText(s.n).width + 24,
+              h = Math.max(30, H1 * 0.085),
+              y0 = H1 * 0.5 - Math.sin(t * 3) * 3;
+            x.fillStyle = "#ffc20e";
+            x.beginPath();
+            x.roundRect(X - w / 2, y0 - h, w, h, 9);
+            x.fill();
+            x.beginPath();
+            x.moveTo(X - 8, y0 - 1);
+            x.lineTo(X + 8, y0 - 1);
+            x.lineTo(X, y0 + 11);
+            x.fill();
+            x.fillStyle = "#17191b";
+            x.textAlign = "center";
+            x.textBaseline = "middle";
+            x.fillText(s.n, X, y0 - h / 2 + 1);
+          }
+        }
+        /* oyuncu ve varsa yolcu */
+        const man = (k, u, o) => {
+          x.fillStyle = "rgba(0,0,0,.3)";
+          x.beginPath();
+          x.ellipse(W1 * u, H1 * 0.93, H1 * 0.06, H1 * 0.014, 0, 0, 6.3);
+          x.fill();
+          spr(k, "man", 0, o, W1 * u, H1 * 0.935, H1 * 0.2);
+        };
+        const wph = 0.01 + Math.round(((t * 8) % 6.283) * 1.27) / 1.27,
+          face = mv ? Math.sign(dx) * 1.35 : 2.6,
+          sel = mt && now - mt < 900;
+        if (q0 && !q0.buy && !q0.it) man("ps", Math.max(0.02, mx - 0.075), { sk: "#d9a77c", c: "#a8434f", p: "#3a3f55", h: "#4a3426", y: mv ? Math.sign(dx) * 1.35 : 2.4, w: mv ? wph : 0, l: 0.1, r: got ? 1.9 : 0.1, re: 0.5 });
+        man("me", mx, Object.assign({ sk: ZCH.skin || "#e0ac7e", c: ZCH.shirt || "#2f6fb0", h: ZCH.hair || "#2e211a", y: face, l: 0.1, r: 0.1 }, mv ? { w: wph, l: 0.25, r: -0.25 } : sel ? { y: 0.6, r: 1.5, re: 0.8, l: 1.3, le: 0.9 } : {}));
+        /* açıklama şeridi */
+        if (msg) {
+          const fs = Math.max(16, Math.min(22, H1 * 0.05));
+          x.font = "700 " + fs + "px AK,system-ui,sans-serif";
+          const mw = Math.min(W1 - 190, 640),
+            ln = [];
+          let cu = "";
+          for (const w of msg.split(" ")) {
+            if (x.measureText(cu + w).width > mw && cu) {
+              ln.push(cu);
+              cu = "";
+            }
+            cu += w + " ";
+          }
+          ln.push(cu);
+          const h = ln.length * fs * 1.25 + 18,
+            bw = Math.max(...ln.map((q) => x.measureText(q).width)) + 34;
+          x.fillStyle = got ? "rgba(21,24,27,.92)" : "#6b3f1d";
+          x.beginPath();
+          x.roundRect(W1 / 2 - bw / 2, 12, bw, h, 10);
+          x.fill();
+          x.fillStyle = "#fff";
+          x.textAlign = "center";
+          x.textBaseline = "middle";
+          ln.forEach((q, i) => x.fillText(q.trim(), W1 / 2, 12 + 9 + fs * 0.65 + i * fs * 1.25));
+        }
+        if (fl > 0) {
+          x.fillStyle = "rgba(255,255,255," + fl + ")";
+          x.fillRect(0, 0, W1, H1);
+          fl -= dt * 2;
+        }
+        if (over && now > over) return close(true);
+        requestAnimationFrame(f);
+      };
+      requestAnimationFrame(f);
+    };
   }
 
 
