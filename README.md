@@ -23,6 +23,11 @@ Ok tuşları veya WASD sürüş, H korna, U dörtlü, L far, V kamera, X el fren
 
 ## Son sürümde
 
+- Görünen süspansiyon: gövde ve tekerler ayrı çizilir; frende dalar, gazda çöker, virajda yatar, tepede havalanır
+- El freniyle kontrollü drift (klavyede Boşluk, fren S); kamera hıza göre yumuşak izler
+- Çarpışma kutuları çizilen araçla aynı boy ve en; yandan sürtme ayrı hesaplanır; ağırlık merkezi araca göre
+- Sade sürüş ekranı: hız, vites, devir, yakıt; gerisi "..." düğmesinde
+- Güneşin yönüne göre gölgeler, kendini ayarlayan çözünürlük, üst üste binen tabelalar ayrıldı
 - Araba yolda sağlam duruyor: gövde esneyip sallanmaz, süspansiyon daha sıkı
 - Otostopçu yazısız ve tabelasız: yol kenarında bekler, yanında durunca yürüyüp biner, ineceği yerde durunca iner
 - Yolda zaten görünen şeyleri anlatan bildirimler kaldırıldı

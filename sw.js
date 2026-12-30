@@ -1,7 +1,7 @@
 /* Asphalt King: internet yokken oyunu cihazdan acar, internet varken yeni surumu kendisi indirir. */
-const V = "ak-20261230165936";
+const V = "ak-20261230180528";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "favicon-32.png"];
-const PARTS = ["js/ses.a3d6b807c3.js", "js/model.fdd85247c5.js", "js/model3d.b8426e9862.js", "js/oyun.0d3448ae4c.js"];
+const PARTS = ["js/ses.a3d6b807c3.js", "js/model.fdd85247c5.js", "js/model3d.ae55b45264.js", "js/oyun.ac10d29337.js"];
 self.addEventListener("install", (e) => {
   e.waitUntil((async () => {
     const c = await caches.open(V);

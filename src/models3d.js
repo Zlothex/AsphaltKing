@@ -1,7 +1,7 @@
 import {
   WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, MeshStandardMaterial, MeshPhysicalMaterial, Shape, Path, ExtrudeGeometry, BoxGeometry,
   CylinderGeometry, SphereGeometry, IcosahedronGeometry, ConeGeometry, BufferGeometry, BufferAttribute, CanvasTexture, RepeatWrapping, SRGBColorSpace,
-  EquirectangularReflectionMapping, PMREMGenerator, DirectionalLight, HemisphereLight, Vector3, Vector2, Color, ACESFilmicToneMapping, Plane, DoubleSide, TorusGeometry, Raycaster, CircleGeometry, PlaneGeometry, InstancedMesh, Matrix4, Matrix3, Quaternion
+  EquirectangularReflectionMapping, PMREMGenerator, DirectionalLight, HemisphereLight, Vector3, Vector2, Color, ACESFilmicToneMapping, Plane, DoubleSide, TorusGeometry, Raycaster, CircleGeometry, PlaneGeometry, InstancedMesh, Matrix4, Matrix3, Quaternion, MeshBasicMaterial
 } from "three";
 
 let R = null, scene, cam, sun, hemi, envT, dead = false;
@@ -295,7 +295,7 @@ function rimW(g, sd, X, y, z, r, st) {
   const cap = (a, b, h, mm) => { const c = new Mesh(new CylinderGeometry(a, b, h, 28), mm); c.rotation.x = Math.PI / 2; c.position.z = z0 + h / 2 - 0.02; q.add(c); };
   if (st < 2) { const d = new Mesh(new CircleGeometry(R1, 40), st ? chr() : std("jt", { color: 0x8d9298, roughness: 0.45, metalness: 0.7 })); d.position.z = z0 - 0.01; q.add(d); for (let i = 0; i < (st ? 24 : 10); i++) { const a = (i / (st ? 24 : 10)) * 6.283, s = box(q, M.black(), st ? 0.008 : 0.034, st ? 0.05 : 0.026, 0.006, Math.cos(a) * R1 * 0.82, Math.sin(a) * R1 * 0.82, z0 - 0.004); s.rotation.z = a - Math.PI / 2; } const h = new Mesh(new SphereGeometry(R1 * 0.52, 28, 14, 0, 6.3, 0, 1.57), chr()); h.rotation.x = Math.PI / 2; h.scale.y = 0.4; h.position.z = z0; q.add(h); }
   else { const n = st === 2 || st === 5 ? 5 : st === 4 ? 10 : 14; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283; if (st === 3) for (const k of [-1, 1]) { const s = box(q, m, 0.012, R1 * 0.98, 0.022, Math.cos(a) * R1 * 0.52, Math.sin(a) * R1 * 0.52, z0); s.rotation.z = a - Math.PI / 2 + k * 0.32; } else { const s = box(q, m, st === 4 ? 0.022 : 0.052, R1 * 0.98, 0.03, Math.cos(a) * R1 * 0.5, Math.sin(a) * R1 * 0.5, z0); s.rotation.z = a - Math.PI / 2; } } cap(R1 * 0.24, R1 * 0.28, 0.045, m); cap(R1 * 0.12, R1 * 0.12, 0.055, M.dark()); }
-  q.rotation.y = (sd * Math.PI) / 2; q.position.set(X, y, z); g.add(q);
+  q.rotation.y = (sd * Math.PI) / 2; q.position.set(X, y, z); g.add(q); q.traverse((m) => (m.userData.wh = 1));
 }
 function hurda(col, js) {
   let m = {}; try { m = typeof js === "string" ? JSON.parse(js) : {}; } catch (e) {} const g = new Group(), b = new Group(); b.rotation.y = Math.PI; b.position.z = -2.19; g.add(b);
@@ -351,7 +351,7 @@ function hurda(col, js) {
 function sed(col, pt, extra) { const G = pk("sed", window.AKSED); if (!G) return car(S0, col, pt); const g = new Group(), W = 1.72, b = paint(col, { vertexColors: true, side: DoubleSide }); for (const e of G) g.add(new Mesh(e.g, e.mat === "boya" ? b : vm(e.mat))); let h = 7; for (const k of col) h = (h * 31 + k.charCodeAt(0)) % 99991; const t = ["34", "06", "35", "16", "07", "32", "09"][h % 7] + " " + "ABDEFGHKLMN"[h % 11] + "AKRTZ"[h % 5] + " " + (100 + (h % 890)), q = new Mesh(new PlaneGeometry(0.5, 0.11), new MeshStandardMaterial({ map: plateTex(t), roughness: 0.5 })); q.position.set(0, 0.62, 0.034); g.add(q); const f = q.clone(); f.rotation.y = Math.PI; f.position.set(0, 0.4, -4.452); g.add(f); if (pt === 1) for (const x of [-0.2, 0.2]) box(g, M.white(), 0.16, 0.004, 0.62, x, 0.862, -0.4); if (extra) extra(g, W); g.userData.tl = [0.555, 0.665, 0.05]; g.userData.ta = [0.685, 0.665, 0.05]; g.userData.pl = [0, 0.62, 0.04]; g.userData.ex = [0.46, 0.235, 0.12]; g.userData.W = W; return g; }
 function canavar(col, js) { const D = window.AKCAN, G = pk("can", D); if (!G) return sed(col); let m = {}; try { m = typeof js === "string" ? JSON.parse(js) : {}; } catch (e) {} const no = (k) => (m.x || "").includes(k), g = new Group(), up = new Group(), W = 1.76, b = paint(col, { vertexColors: true, side: DoubleSide, clearcoatRoughness: 0.04 }); g.add(up); up.position.y = [0, -0.05, -0.08, 0.07][m.h | 0] || 0; const X = [0.725, 0.725, 0.715, 0.715], AX = [[1, -0.83], [-1, -0.83], [1, -3.24], [-1, -3.24]], WL = AX.map(([s, z], i) => [s * X[i], 0.315, z, s > 0 ? 0 : Math.PI]);
   const im = (k, o) => MC["ci" + k] || (MC["ci" + k] = new MeshStandardMaterial(Object.assign({ map: imgTex(D.im[k]), roughness: 0.3, side: DoubleSide, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false }, o)));
-  for (const e of G) { const n = e.name; if (e.wh) { if (!(m.r | 0)) inst(g, e.g, vm(e.mat), WL); continue; } if (no("bumper") && n.startsWith("tampon")) continue; if (no("mirror") && /^ayna.*L$/.test(n)) continue; if (no("lampL") && /^(stop|far_cam)L$/.test(n) && lampOut(-1, n[0] === "f")) continue; if (no("lampR") && /^(stop|far_cam)R$/.test(n) && lampOut(1, n[0] === "f")) continue; if (no("door") && n === "kapi_sol") continue; const mt = e.mat === "boya" ? b : e.mat === "numara" || e.mat === "serit" ? im(e.mat) : e.mat === "plaka" ? new MeshStandardMaterial({ map: m.p ? plateTex(m.p) : imgTex(D.im.plaka), roughness: 0.4, side: DoubleSide }) : vm(e.mat); up.add(new Mesh(e.g, mt)); }
+  for (const e of G) { const n = e.name; if (e.wh) { if (!(m.r | 0)) inst(g, e.g, vm(e.mat), WL).userData.wh = 1; continue; } if (no("bumper") && n.startsWith("tampon")) continue; if (no("mirror") && /^ayna.*L$/.test(n)) continue; if (no("lampL") && /^(stop|far_cam)L$/.test(n) && lampOut(-1, n[0] === "f")) continue; if (no("lampR") && /^(stop|far_cam)R$/.test(n) && lampOut(1, n[0] === "f")) continue; if (no("door") && n === "kapi_sol") continue; const mt = e.mat === "boya" ? b : e.mat === "numara" || e.mat === "serit" ? im(e.mat) : e.mat === "plaka" ? new MeshStandardMaterial({ map: m.p ? plateTex(m.p) : imgTex(D.im.plaka), roughness: 0.4, side: DoubleSide }) : vm(e.mat); up.add(new Mesh(e.g, mt)); }
   if (m.r | 0) for (const [s, z] of AX) rimW(g, s, s * 0.725, 0.315, z, 0.315, m.r | 0); if (m.f !== 0 && m.p) { const cr = std("chr", { color: 0xe6e9ec, roughness: 0.12, metalness: 1 }); rod(up, cr, [0.66, 0.76, -3.2], [0.66, 1.26, -3.2], 0.008); sph(up, cr, 0.018, 0.66, 1.27, -3.2); g.userData.fl = [0.66, 1.25 + up.position.y, -3.2]; }
   g.userData.tl = [0.44, 0.69, -0.03]; g.userData.pl = [0, 0.475, 0.03]; g.userData.ex = [0.48, 0.275, 0.02]; g.userData.W = W; return g; }
 const MODELS = {
@@ -692,7 +692,7 @@ function shoot(g, W, ext, lo, hi, yaw, pitch, px, front) {
 }
 /* pahalı bir model çiziminden sonra kısa ara verir: sürüşte takılma olmaz */
 let cool = 0;
-function get(key, make) { key += night ? 'N' : ''; let o = spr.get(key); if (o) { o.t = tick; return o; } if (budget <= 0 || (budget < 2 && performance.now() < cool)) return null; budget--; const t0 = performance.now(); try { o = make(); } catch (e) { console.error("m3d", e); dead = true; return null; } { const t1 = performance.now(); cool = t1 + Math.min(160, (t1 - t0) * 2.2); } o.t = tick; spr.set(key, o); if (spr.size > 230) { const a = [...spr.entries()].sort((p, q) => p[1].t - q[1].t); for (let i = 0; i < 50; i++) spr.delete(a[i][0]); } return o; }
+function get(key, make) { key += night ? 'N' : ''; let o = spr.get(key); if (o) { o.t = tick; return o; } if (budget <= 0 || (budget < 2 && performance.now() < cool)) return null; budget--; const t0 = performance.now(); try { o = make(); } catch (e) { console.error("m3d", e); dead = true; return null; } { const t1 = performance.now(); cool = t1 + Math.min(260, (t1 - t0) * 4); } o.t = tick; spr.set(key, o); if (spr.size > 230) { const a = [...spr.entries()].sort((p, q) => p[1].t - q[1].t); for (let i = 0; i < 50; i++) spr.delete(a[i][0]); } return o; }
 const LEN = { emektar: 4.4, tosba: 3.7, sedan: 4.3, taxi: 4.3, police: 4.3, canavar: 4.05, bus: 10, coach: 10.5, truck: 9, tanker: 9, garbage: 7.5, fire: 8, van: 5, minibus: 5.8, ambulance: 5.8, pickup: 5.2, suv: 4.7, hatch: 3.9, sport: 4.4, cabrio: 4.3 };
 const HGT = { emektar: 2.25, canavar: 1.75, bus: 3.2, coach: 3.7, truck: 4, tanker: 3.6, garbage: 3.5, fire: 3.4, van: 2.4, minibus: 2.75, ambulance: 2.9, suv: 2.05, pickup: 1.95 };
 function dispose(g) { g.traverse((m) => { if (m.geometry && m.geometry !== UB) m.geometry.dispose(); if (m.isInstancedMesh) m.dispose(); }); }
@@ -728,14 +728,21 @@ function dent(g, F) {
     }
     const G1 = new BufferGeometry(); G1.setAttribute("position", new BufferAttribute(NP, 3)); if (nm) G1.setAttribute("normal", new BufferAttribute(NN, 3)); for (const k in G0.attributes) { if (k === "position" || k === "normal") continue; const a = G0.attributes[k], s = a.itemSize, A = new Float32Array(nv * s); for (let i = 0; i < nv; i++) { const q = use[i]; A[i * s] = a.getX(q); if (s > 1) A[i * s + 1] = a.getY(q); if (s > 2) A[i * s + 2] = a.getZ(q); if (s > 3) A[i * s + 3] = a.getW(q); } G1.setAttribute(k, new BufferAttribute(A, s)); }
     G1.setIndex(new BufferAttribute(id, 1)); for (const r of G0.groups) G1.addGroup(r.start, r.count, r.materialIndex); if (!nm) G1.computeVertexNormals();
-    const m1 = new Mesh(G1, m.material); m1.renderOrder = m.renderOrder; m.parent.remove(m); g.add(m1);
+    const m1 = new Mesh(G1, m.material); if (m.userData.wh) m1.userData.wh = 1; m1.renderOrder = m.renderOrder; m.parent.remove(m); g.add(m1);
   }
   const u = g.userData, mv = (p, s) => { f(p[0] * s, p[1], p[2], o); return [o[0] * s, o[1], o[2]]; }; for (const k of ["tl", "pl", "ex", "fl", "ta", "lb"]) if (u[k]) u[k] = mv(u[k], 1);
 }
-function vehicle(t, col, front, yi, pt, big) {
-  const mk = MODELS[t]; if (!mk || dead || (t === "emektar" && !HU.img) || (t === "canavar" && window.AKCAN && Object.values(AKCAN.im).some((u) => !imgTex(u).rdy))) return null; const key = "v" + t + col + (front ? "f" : "r") + yi + "p" + (pt || 0) + (big ? "B" : "");
+/* gövde ve tekerler ayrı resim: gövde yaylanır, tekerler yolda kalır. Teker resminde gövde yalnız önünü kapatır */
+let DM = null;
+function onlyPart(g, part, fn) {
+  if (!part) return fn(); if (!DM) { DM = new MeshBasicMaterial({ side: DoubleSide }); DM.colorWrite = false; }
+  const S = []; g.traverse((m) => { if (!m.isMesh) return; const wh = !!m.userData.wh; if (part === "b") { if (wh) { S.push([m, null, m.visible]); m.visible = false; } } else if (!wh) { S.push([m, m.material, m.visible, m.renderOrder]); m.material = DM; m.renderOrder = -9; } });
+  try { return fn(); } finally { for (const [m, a, v, r] of S) { if (a) (m.material = a), (m.renderOrder = r); m.visible = v; } }
+}
+function vehicle(t, col, front, yi, pt, big, part) {
+  const mk = MODELS[t]; if (!mk || dead || (t === "emektar" && !HU.img) || (t === "canavar" && window.AKCAN && Object.values(AKCAN.im).some((u) => !imgTex(u).rdy))) return null; const key = "v" + t + col + (front ? "f" : "r") + yi + "p" + (pt || 0) + (big ? "B" : "") + (part || "");
   return get(key, () => { const mkK = t + col + (pt || 0); let g = mdl.get(mkK); if (!g) { g = mk(col, pt); g.userData.L = LEN[t] || 4.5; if (window.__akDef && typeof pt === "string" && /"d":("|[1-9])/.test(pt)) dent(g, window.__akDef); mdl.set(mkK, g); if (mdl.size > 40) { const k0 = mdl.keys().next().value; dispose(mdl.get(k0)); mdl.delete(k0); } } const W = g.userData.W, L = g.userData.L / W, H = (HGT[t] || 1.75) / W, yaw = yi * 0.13, p = big ? 0.2 : 0.13;
-    return shoot(g, W, 0.68 + L * Math.sin(Math.abs(yaw)) * 0.98, 0.12, H + L * Math.sin(p) * 0.8 + 0.06, yaw, p, big ? 300 : 130, front); });
+    return onlyPart(g, part, () => shoot(g, W, 0.68 + L * Math.sin(Math.abs(yaw)) * 0.98, 0.12, H + L * Math.sin(p) * 0.8 + 0.06, yaw, p, big ? 300 : 130, front)); });
 }
 function prop(kind, v, side, o) {
   if (dead) return null; const key = "p" + kind + v + side + JSON.stringify(o || 0);

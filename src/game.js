@@ -418,8 +418,8 @@
     ["🚪 İn / Bin düğmesi: arabadan in, yürü, geri bin", "🚪 Get out / in button: leave the car, hitchhike, take another vehicle"],
     ["Üst çubuk: 💡 far, 🚦 hız sınırı, 🎥 kamera, 🗺 harita", "Top bar: 💡 lights, 🚦 speed limit, 🎥 camera, 🗺 map"],
     [
-      "Klavye: ← → / A D yön · ↑ W gaz · ↓ Space fren · H korna · L far · F in/bin · V kamera · K motor · M harita",
-      "Keyboard: ← → / A D steer · ↑ W gas · ↓ Space brake · H horn · L lights · F get in/out · V camera · K engine · M map",
+      "Klavye: ← → / A D yön · ↑ W gaz · ↓ S fren · Boşluk el freni · H korna · L far · F in/bin · V kamera · K motor · M harita",
+      "Keyboard: ← → / A D steer · ↑ W gas · ↓ S brake · Space handbrake · H horn · L lights · F get in/out · V camera · K engine · M map",
     ],
     ["Anladım", "Got it"],
     ["❓ Kontroller", "❓ Controls"],
@@ -1568,7 +1568,7 @@
         return false;
       }
     })();
-    const k = hdOn ? W / Math.min(1920, Math.max(W, W * (devicePixelRatio || 1))) : Math.max(1, H / 540);
+    const k = hdOn ? (akRk * W) / Math.min(1920, Math.max(W, W * (devicePixelRatio || 1))) : Math.max(1, H / 540);
     cv.classList.add("hd");
     cv.width = Math.max(1, Math.round(W / k));
     cv.height = Math.max(1, Math.round(H / k));
@@ -1595,7 +1595,7 @@
     ["pointerup", "pointercancel", "pointerleave"].forEach((t) => b.addEventListener(t, off));
     b.addEventListener("contextmenu", (e) => e.preventDefault());
   });
-  const KM = { ArrowLeft: "l", KeyA: "l", ArrowRight: "r", KeyD: "r", ArrowUp: "up", KeyW: "up", ArrowDown: "dn", KeyS: "dn", Space: "dn", KeyH: "hn", KeyJ: "ah" };
+  const KM = { ArrowLeft: "l", KeyA: "l", ArrowRight: "r", KeyD: "r", ArrowUp: "up", KeyW: "up", ArrowDown: "dn", KeyS: "dn", KeyH: "hn", KeyJ: "ah" };
   addEventListener("keydown", (e) => {
     if (KM[e.code]) {
       keys[KM[e.code]] = 1;
@@ -2767,7 +2767,7 @@
         }
       }
       const dz = c.z - pos;
-      if (c.stopZ == null && dz > -SL * 0.6 && dz < SL * 0.9 && Math.abs(c.x - px) < zHb(c)) {
+      if (c.stopZ == null && dz > -(foot ? SL * 0.6 : akLn(c.t)) && dz < akMyL() && Math.abs(c.x - px) * 6.5 < (akMyW() + akWd(c.t)) * 0.49) {
         if (foot) {
           px = px >= 0 ? 1.4 : -1.4;
           money -= 100;
@@ -2790,7 +2790,7 @@
     if (!foot)
       for (const q of parkedList(base)) {
         const dz = q.z - pos;
-        if (dz > -SL * 0.6 && dz < SL * 0.9 && Math.abs(q.x - px) < 0.28) {
+        if (dz > -1200 && dz < akMyL() && Math.abs(q.x - px) * 6.5 < (akMyW() + 1.7) * 0.49) {
           if (speed > MS * 0.3) startSpin(1);
           akCrash({ k: "face", dir: 1, x: Math.max(-1.4, Math.min(1.4, (q.x - px) * 6.5)), w: 1.75, y0: 0, y1: 1.15, m: 1150, v: 0, f: 1.7e5 });
           shake = 0.6;
@@ -2951,12 +2951,21 @@
   }
   /* çizim */
   function clipped(cl, f) {
+    const c0 = AKC;
+    AKC = cl;
     cx.save();
-    cx.beginPath();
-    cx.rect(0, 0, W, cl);
-    cx.clip();
+    if (cl < H) {
+      cx.beginPath();
+      cx.rect(0, 0, W, cl);
+      cx.clip();
+    }
     f();
     cx.restore();
+    AKC = c0;
+    if (AKQ.length) {
+      const L = AKQ.splice(0);
+      for (const q of L) akCast(...q);
+    }
   }
   const WS = { bus: 1.15, truck: 1.05, garbage: 1.1, sport: 0.96, sedan: 0.98, pickup: 1.02 };
   function rgb(c) {
@@ -3018,7 +3027,7 @@
   /* oyuncunun görünüşü her sahnede aynı */
   const akMe = (o) => Object.assign({ f: ZCH.g === "f" ? 1 : 0, hs: ZCH.hs || "s", sk: ZCH.skin || "#e0ac7e", c: ZCH.shirt || "#2f6fb0", h: ZCH.hair || "#2e211a" }, o);
   let akTurn = () => 0;
-  const AKT1 = { yaw: 0, roll: 0, rv: 0, pitch: 0, cam: 0, lat: 0, slip: 0 };
+  const AKT1 = { yaw: 0, roll: 0, rv: 0, pitch: 0, cam: 0, lat: 0, slip: 0, bl: 0, wl: 0 };
   let AKH = 0;
   let akHub = null,
     akTrade = null,
@@ -3056,6 +3065,14 @@
     akRail = () => 0,
     akGov = 0,
     akYs = 0,
+    akPot = () => {},
+    akMyL = () => SL * 0.9,
+    akMyW = () => 1.6,
+    akLn = () => 1300,
+    akWd = () => 1.75,
+    akCd = 1,
+    akCx = 0,
+    akRk = 1,
     akOut = () => {},
     akRear = () => true,
     akNoDrop = false;
@@ -3167,6 +3184,36 @@
     /* büyük araç 4 derecelik adımlarla döner; trafik yolun yönüne bakar */
     return big ? akYs : Math.max(-5, Math.min(5, Math.round(((X - W / 2) / W) * 7 - AKH / 0.13)));
   }
+  /* güneş önde: gölgeler nesnenin tabanından bize doğru uzar. Modelin kendi siluetinden çıkar */
+  let AKC = null;
+  const AKQ = [];
+  function akCast(o, X, Y, w, len) {
+    const al = 0.6 * (1 - NF * 1.7) * (1 - Math.min(1, rn * 1.4 + sn + fg * 0.8));
+    if (al < 0.05 || X2.low || w < 16 || cx === cxH) return;
+    let c = o.sh;
+    if (!c) {
+      c = o.sh = document.createElement("canvas");
+      c.width = o.s.width;
+      c.height = o.s.height;
+      const x = c.getContext("2d");
+      x.drawImage(o.s, 0, 0);
+      x.globalCompositeOperation = "source-in";
+      x.fillStyle = "#0a0d14";
+      x.fillRect(0, 0, c.width, c.height);
+    }
+    /* nesneler tepe çizgisine kırpılır; gölge yola düştüğü için kırpmadan sonra çizilir */
+    if (AKC != null) {
+      if (Y <= AKC + 3) AKQ.push([o, X, Y, w, len]);
+      return;
+    }
+    const W2 = o.ext * 2 * w;
+    cx.save();
+    cx.globalAlpha = al;
+    cx.translate(X, Y);
+    cx.transform(1, 0, -Math.max(-0.7, Math.min(0.7, ((X - W * 0.6) / W) * 0.9)), -len, 0, 0);
+    cx.drawImage(c, -W2 / 2, -o.hi * w, W2, (o.lo + o.hi) * w);
+    cx.restore();
+  }
   function akDv(X, Y, w0, t, col, br, sg, flat3) {
     AKD = false;
     const a = A3();
@@ -3177,8 +3224,11 @@
     let y = flat3 ? 0 : AKM ? 0 : akYaw(X, big),
       o = null;
     if (MINE(t) && big) a.frame(akLast && akLast[0] === t ? 2 : 4, NF > 0.5); /* kendi araban ilk karede hazır */
+    const two = big && !flat3 && !FRONT && MINE(t);
+    let ow = null;
     for (;;) {
-      o = a.vehicle(t, col, FRONT, y, pt, big);
+      o = a.vehicle(t, col, FRONT, y, pt, big, two ? "b" : "");
+      if (o && two && !(ow = a.vehicle(t, col, FRONT, y, pt, big, "w"))) o = null;
       if (o || !y) break;
       if (big) {
         if (akLast && akLast[0] === t && !FRONT) break;
@@ -3187,8 +3237,8 @@
     }
     /* yeni görünüş hazırlanana kadar son hazır Emektar çizilir */
     if (MINE(t) && big && !FRONT) {
-      if (o) akLast = [t, o];
-      else if (akLast && akLast[0] === t) o = akLast[1];
+      if (o) akLast = [t, o, ow];
+      else if (akLast && akLast[0] === t) ((o = akLast[1]), (ow = akLast[2]));
     }
     if (!o) return false;
     AKD = true;
@@ -3211,8 +3261,25 @@
         cx.restore();
       }
     }
+    if (!AKM && !flat3) akCast(o, X, Y - w * 0.04 - (two ? w * AKT1.wl * 0.2 : 0), w, 0.34);
+    const body = two && ow;
+    if (body) {
+      /* gövde yayların üstünde: iner, kalkar, yana yatar. Tekerler ayrı çizilir */
+      cx.save();
+      cx.translate(X, Y - w * (0.2 + AKT1.bl * 0.62));
+      cx.rotate(-AKT1.roll);
+      cx.translate(-X, -Y + w * 0.2);
+    }
     if (o.fl && !FRONT) akFlags(cx, o, X, Y, w, fv, tt);
     a.put(cx, o, X, Y, w);
+    if (body) {
+      cx.restore();
+      a.put(cx, ow, X, Y - w * AKT1.wl * 0.62, w);
+      cx.save();
+      cx.translate(X, Y - w * (0.2 + AKT1.bl * 0.62));
+      cx.rotate(-AKT1.roll);
+      cx.translate(-X, -Y + w * 0.2);
+    }
     if (o.fl && FRONT) akFlags(cx, o, X, Y, w, fv, tt);
     const G2 = (p, c, r, al) => {
       cx.globalAlpha = al;
@@ -3264,16 +3331,20 @@
       cx.stroke();
     }
     if (!big && !AKM && w > 26 && rn + sn > 0.25 && !FRONT) akEmit("spray", X, Y - w * 0.05, w, 0.35);
+    if (body) cx.restore();
     return true;
   }
   let AKM = false;
+  const AKL = {};
   function akProp(kind, v, X, Y, w, o) {
     const a = A3();
     if (!a) return false;
     const s = kind === "house" || kind === "apt" ? (X > W / 2 ? 1 : -1) : 0,
-      p = a.prop(kind, v, s, o);
+      p = a.prop(kind, v, s, o) || AKL[kind + s]; /* yenisi hazır olana dek aynı türün hazır modeli */
     if (!p) return false;
+    AKL[kind + s] = p;
     cx.__k = cv.width / W;
+    if (kind === "tree" || kind === "pine" || kind === "palm" || kind === "house" || kind === "apt") akCast(p, X, Y, w, 0.24);
     a.put(cx, p, X, Y, w);
     return true;
   }
@@ -3283,10 +3354,10 @@
     if (!a || X2.low) return;
     const T3 = a.road(),
       Gd = a.ground(),
-      cz = pos - (fp ? 700 : 1400 * CD),
+      cz = pos - (fp ? 700 : 1400 * CD * akCd),
       KP = cv.width / W,
       yM = fp ? H * 0.8 : H,
-      step = X2.gfx > 1 ? 1.5 : 2.5;
+      step = X2.gfx > 1 ? 2 : 3.2;
     let prev = 1e9;
     for (const s of segs) {
       if (!s.vis || s.a.sw < W * 0.055) continue;
@@ -4203,12 +4274,12 @@
   function render() {
     const fp = camMode === 1 && !foot,
       CHx = fp ? 520 : 1400,
-      CBx = fp ? 700 : CHx * CD,
+      CBx = fp ? 700 : CHx * CD * akCd,
       cz = pos - CBx,
       base = Math.floor(cz / SL),
       fr = cz / SL - base,
       camY = CHx + Y(pos / SL),
-      cxe0 = (px + (fp ? (rhd ? 0.18 : -0.18) : 0)) * RW;
+      cxe0 = ((fp || foot || G.dataset.s ? px : akCx) + (fp ? (rhd ? 0.18 : -0.18) : 0)) * RW;
     const F = route.fer && !route.fer.done ? route.fer : null,
       fz = F ? F.z / SL : -1e9,
       Bd = route.bd && !route.bd.done ? route.bd : null,
@@ -4256,6 +4327,7 @@
       s.vis = true;
       const dk = (i >> 2) & 1;
       const strip = (k1, k2, col) => {
+        if ((k2 - k1) * a.sw < 0.8) return; /* piksel altı çizgi görünmez, çizilmez */
         cx.fillStyle = col;
         cx.beginPath();
         /* 1,2 piksellik taşma kenar eğimini izler, çizgiler basamak yapmaz */
@@ -4500,7 +4572,7 @@
     }
     else {
       cx.save();
-      cx.translate(W / 2, H * cyf() + bob);
+      cx.translate(W / 2 + (foot || G.dataset.s ? 0 : ((px - akCx) * pw) / 0.26), H * cyf() + bob);
       if (foot) walker();
       else {
         cx.save();
@@ -4750,7 +4822,7 @@
     } catch (e) {}
   }
   function cyf() {
-    return H > W ? 0.79 : 0.985;
+    return 0.5 + ((H > W ? 0.79 : 0.985) - 0.5) / akCd;
   }
   function drawParts(pw) {
     const cy = H * cyf() - pw * 0.21;
@@ -4928,7 +5000,7 @@
     if (k === "pot") {
       if (speed > MS * 0.15) {
         shake = 1;
-        speed *= 0.75;
+        akPot();
         dmg = Math.min(100, dmg + 4);
         if (speed > MS * 0.4 && !flat && Math.random() < 0.35) {
           flat = true;
@@ -5966,9 +6038,9 @@
       }
     if (!foot && !fy) {
       const ri = Math.floor(pos / SL);
-      for (let q = ri - 1; q <= ri + 1; q++) {
+      for (let q = ri - 1; q <= ri + 8; q++) {
         const dz = q * SL + SL / 2 - pos;
-        if (dz < -SL * 0.6 || dz > SL * 0.9) continue;
+        if (dz < -SL * 0.6 || dz > akMyL()) continue;
         for (const o of segObj(q)) {
           const key = q * 10 + o.n;
           if (o.r && !rkHit.has(key) && Math.abs(o.x - px) < o.r) {
@@ -6884,7 +6956,7 @@
     const i0 = Math.floor(pos / SL);
     if (pIdx && !foot && !fy && i0 > pIdx && i0 - pIdx < 6) {
       for (let q = pIdx + 1; q <= i0; q++) {
-        if (jAt(q + 6) && lState(q + 6) === 2 && speed > MS * 0.12) {
+        if (jAt(q + 6) && !akX(q + 6) && !akNear(q + 6) && lState(q + 6) === 2 && speed > MS * 0.12) {
           const f = Math.round(200 * DIF.fine);
           money = Math.max(0, money - f);
           toast("🚦 Kırmızı ışık ihlali! −" + f + " ₺");
@@ -7126,14 +7198,14 @@
       if (g < SL * 14) {
         tv = Math.min(tv, g < SL * 4 ? d.v * 0.7 : g < SL * 7 ? d.v * 0.9 : Math.max(d.v, 0));
       }
-      if (g < SL * 2.3 && !c.chase) {
-        c.z = d.z - SL * 2.3;
+      if (g < akLn(c.t) + SL && !c.chase) {
+        c.z = d.z - akLn(c.t) - SL;
         if (c.v > d.v) c.v = d.v;
       }
       if (g < SL * 11 && c.ch == null && !c.chase && (d.wreck || d.v < c.v0 * 0.75)) startChange(c, false);
     }
-    if (!foot && !c.chase && Math.abs(c.x - px) < 0.34 && c.z < pos && pos - c.z < SL * 2.4) {
-      c.z = pos - SL * 2.4;
+    if (!foot && !c.chase && Math.abs(c.x - px) < 0.34 && c.z < pos && pos - c.z < akLn(c.t) + SL * 0.7) {
+      c.z = pos - akLn(c.t) - SL * 0.7;
       c.v = Math.min(c.v, Math.max(speed, 0));
     }
     return tv;
@@ -14130,7 +14202,7 @@
     const bC = mkb("CRZ", "Hız sabitleyici (C)", () => togC()),
       bA = mkb("❄", "Klima (N)", () => togA()),
       bB = mkb("🔒", "Emniyet kemeri (B)", () => togB()),
-      bH = mkb("✋", "El freni (X, basılı tut)", null, (v) => {
+      bH = mkb("✋", "El freni (Boşluk, basılı tut)", null, (v) => {
         ZQ.hb = v;
       }),
       bU = mkb("+", "Vites büyüt (E)", () => zShift(1)),
@@ -14163,12 +14235,15 @@
       if (e.code === "KeyC") togC();
       else if (e.code === "KeyN") togA();
       else if (e.code === "KeyB") togB();
-      else if (e.code === "KeyX") ZQ.hb = 1;
+      else if (e.code === "KeyX" || e.code === "Space") {
+        ZQ.hb = 1;
+        e.preventDefault();
+      }
       else if (e.code === "KeyE") zShift(1);
       else if (e.code === "KeyQ") zShift(-1);
     });
     addEventListener("keyup", (e) => {
-      if (e.code === "KeyX") ZQ.hb = 0;
+      if (e.code === "KeyX" || e.code === "Space") ZQ.hb = 0;
     });
     setInterval(() => {
       try {
@@ -19169,7 +19244,7 @@
         .replace(/[\p{Extended_Pictographic}\uFE0F\u200D\u{1F3FB}-\u{1F3FF}\u{1F1E6}-\u{1F1FF}]/gu, "")
         .replace(/\s{2,}/g, " ")
         .trim();
-    const DROP = /Solladın|^💰 \+|HGS geçişi|Kavşak yaklaşıyor|Düz devam|Farlar açık|Farlar kapalı|Karanlık bastı|Lastikler kilitlendi|[Oo]tostop|Koni devrildi|Uyarı varili|Yol barajına|💥 Çarp|Çarpışma!|çarptın|koptu! Yola|sezonu:|sağda yavaşla|yolun sağında|terk edilmiş araba|Radar temiz|Ekonomik sürüş|Yolun yarısı|10 km kaldı|yol ver|Yol ver|Karşıdan araç|Hoş geldin|Sürücü kızdı|yol başladı|Şehir içi sürüş bonusu|Öndeki araçtan|Yolcu indi|yolcu bindi|güvenle indirdin|Rahatladın|° |Lokantası: |: çay ve /,
+    const DROP = /Solladın|^💰 \+|HGS geçişi|Kavşak yaklaşıyor|Düz devam|Farlar açık|Farlar kapalı|Karanlık bastı|Lastikler kilitlendi|[Oo]tostop|Koni devrildi|Uyarı varili|Yol barajına|💥 Çarp|Çarpışma!|çarptın|koptu! Yola|sezonu:|Günlük (ödül|giriş)|çiseleyen|Çiseleyen|Hafif|Parçalı|Açık hava|sağda yavaşla|yolun sağında|terk edilmiş araba|Radar temiz|Ekonomik sürüş|Yolun yarısı|10 km kaldı|yol ver|Yol ver|Karşıdan araç|Hoş geldin|Sürücü kızdı|yol başladı|Şehir içi sürüş bonusu|Öndeki araçtan|Yolcu indi|yolcu bindi|güvenle indirdin|Rahatladın|° |Lokantası: |: çay ve /,
       BAD = /^(💥|🚨|⛽ Yakıt (bitti|azal)|🌡|⚠|🚧|🚑|🚔|🛑|😴|🛞|🚆|🤢|🚽|📸|🛂|🚢 Deniz|🥷)/u,
       GOOD = /(\+\d|tamam|teslim|onarıldı|hediye|ödül|✅|🏆|🏅|⭐|🎁)/iu;
     {
@@ -19479,7 +19554,7 @@
             [Lz("Otomatik gaz", "Auto throttle"), fromEl($("#tg-ag"))],
             [Lz("Telefonu eğerek sür", "Tilt to steer"), fromEl($("#tg-tl"))],
             [Lz("Eğimi ters çevir", "Invert tilt"), fromEl($("#tg-ti"))],
-            [Lz("Klavye", "Keyboard"), { txt: Lz("Ok tuşları / WASD · Boşluk fren · H korna · V kamera · M harita · F in-bin · X el freni · C hız sabitleyici", "Arrows / WASD · Space brake · H horn · V camera · M map · F exit/enter · X handbrake · C cruise") }],
+            [Lz("Klavye", "Keyboard"), { txt: Lz("Ok tuşları / WASD · S fren · Boşluk el freni (drift) · H korna · V kamera · M harita · F in-bin · C hız sabitleyici", "Arrows / WASD · S brake · Space handbrake (drift) · H horn · V camera · M map · F exit/enter · C cruise") }],
           ],
         ],
         [
@@ -26117,7 +26192,7 @@
             a.r = q > 1;
             last = Math.max(last, a.x);
             /* çarpma */
-            if (!foot && speed > MS * 0.06 && Math.abs(a.x - px) < 0.2 && Math.abs(this.i + a.z * 0.5 - p) < 1.1) {
+            if (!foot && speed > MS * 0.06 && Math.abs(a.x - px) < 0.17 && this.i + a.z * 0.5 - p > -0.6 && (this.i + a.z * 0.5 - p) * SL < akMyL()) {
               a.d = 1;
               this.bad = 1;
               const v = speed / MS;
@@ -26752,7 +26827,8 @@
       let r = sM.get(k);
       if (r === undefined) {
         r = !akGap(i) && !akX(i);
-        for (let j = i - 13; j <= i + 13 && r; j++) {
+        const D9 = p <= 5 ? 30 : 13;
+        for (let j = i - D9; j <= i + D9 && r; j++) {
           if (j === i) continue;
           const q = prio(j);
           if (q > p || (q === p && q && j < i)) r = false;
@@ -26903,8 +26979,8 @@
       const v = speed / MS;
       /* yoldan çıkınca ağaç ve ev gerçekten durdurur */
       if (px > 1.12 && v > 0.05 && tt - lh > 1.2)
-        for (let k = i - 1; k <= i + 1; k++) {
-          if (mod(k, 5) !== 0 || akNear(k) || akGap(k) || Math.abs(k + 0.5 - p) > 1.1) continue;
+        for (let k = i; k <= i + Math.ceil(akMyL() / SL); k++) {
+          if (mod(k, 5) !== 0 || akNear(k) || akGap(k) || (k + 0.5 - p) * SL > akMyL() || k + 0.5 < p) continue;
           const h = hs(k * 2 + 0.5);
           if (h > 0.62) continue;
           const ev = h < (akTown(k) ? 0.3 : akVil(k) ? 0.2 : 0.012),
@@ -27092,7 +27168,7 @@
     const GR = [3.7, 2.15, 1.45, 1.03, 0.82],
       RVG = 3.5;
     const make = (o) => {
-      const P = Object.assign({ m: 900, wb: 2.45, tw: 1.4, wf: 0.54, h: 0.54, R: 0.3, hp: 60, rl: 5700, fd: 4.0, rwd: 1, lsd: 0, cda: 0.88, clf: 0.02, clr: 0.02, as: 3.4, fs: 1.5, zt: 0.62, arb: 14000, mu: 0.95, Iw: 0.9, Ie: 0.14, bf: 0.68, bk: 1 }, o);
+      const P = Object.assign({ m: 900, wb: 2.45, tw: 1.4, wf: 0.54, h: 0.54, R: 0.3, hp: 60, rl: 5700, fd: 4.0, rwd: 1, lsd: 0, cda: 0.88, clf: 0.02, clr: 0.02, as: 3.4, fs: 1.3, zt: 0.6, arb: 9000, mu: 0.95, Iw: 0.9, Ie: 0.14, bf: 0.68, bk: 1 }, o);
       P.a = P.wb * (1 - P.wf);
       P.b = P.wb * P.wf;
       P.Ix = P.m * 0.36;
@@ -27119,7 +27195,7 @@
         sp = Math.sin(S.psi),
         v2 = S.vx * S.vx + S.vy * S.vy,
         q = 0.6 * v2,
-        ge = Math.max(0, G0 * Math.cos(E.slope) + S.ds * S.ds * E.kv);
+        ge = G0 * Math.cos(E.slope) + S.ds * S.ds * E.kv; /* tepede eksiye düşerse araba yoldan kopar */
       /* --- süspansiyon: her tekerde yola ışın, yay + amortisör + viraj demiri --- */
       const Fs = [0, 0, 0, 0],
         cm = [0, 0, 0, 0];
@@ -27222,7 +27298,7 @@
           S.ab[i] = cl(S.ab[i] + (a * sg(vl) < -0.95 ? -16 : 7) * dt, 0.12, 1);
           tb *= S.ab[i];
         } else S.ab[i] = 1;
-        if (!fnt && E.hb) tb += P.m * G0 * 0.55 * P.R;
+        if (!fnt && E.hb) tb += P.m * G0 * 0.55 * P.R * E.hb;
         const dw = (tb / P.Iw) * dt;
         w = Math.abs(w) <= dw ? 0 : w - sg(w) * dw;
         S.w[i] = w;
@@ -27251,7 +27327,7 @@
       S.zv += ((sF - fl - rlf) / P.m - ge) * dt;
       S.tv += ((mP + P.h * Fx - fl * P.a + rlf * P.b) / P.Iy) * dt;
       S.pv += ((mR + P.h * Fy) / P.Ix) * dt;
-      S.z = cl(S.z + S.zv * dt, -0.25, 0.6);
+      S.z = cl(S.z + S.zv * dt, -0.25, 1.6);
       S.th = cl(S.th + S.tv * dt, -0.3, 0.3);
       S.ph = cl(S.ph + S.pv * dt, -0.4, 0.4);
       /* --- yola göre konum --- */
@@ -27625,9 +27701,9 @@
       HZ = 480;
     const HP = [60, 75, 92, 110, 135, 165],
       CARP = {
-        emektar: { m: 900, wf: 0.53, wb: 2.48, k: 1, cda: 0.86, W: 1.6, L: 4.38, H: 1.4, eng: 1, st: 1 },
-        tosba: { m: 840, wf: 0.42, wb: 2.4, k: 0.9, cda: 0.84, W: 1.55, L: 3.75, H: 1.45, eng: -1, st: 0.95, clf: 0.05 },
-        canavar: { m: 920, wf: 0.5, wb: 2.41, k: 1.45, cda: 0.66, W: 1.76, L: 4.07, H: 1.28, eng: 1, st: 1, lsd: 1, clf: -0.08, clr: -0.26, h: 0.48, fs: 1.85, zt: 0.66, rl: 6300 },
+        emektar: { m: 900, wf: 0.53, h: 0.5, wb: 2.48, k: 1, cda: 0.86, W: 1.6, L: 4.38, H: 1.4, eng: 1, st: 1 },
+        tosba: { m: 840, wf: 0.42, h: 0.49, wb: 2.4, k: 0.9, cda: 0.84, W: 1.55, L: 3.75, H: 1.45, eng: -1, st: 0.95, clf: 0.05 },
+        canavar: { m: 920, wf: 0.5, wb: 2.41, k: 1.45, cda: 0.66, W: 1.76, L: 4.07, H: 1.28, eng: 1, st: 1, lsd: 1, clf: -0.08, clr: -0.26, h: 0.43, fs: 1.6, zt: 0.64, rl: 6300 },
       },
       CLSP = { 1: { m: 7000, wf: 0.42, wb: 4.6, tw: 1.9, h: 1.1, R: 0.45, k: 3.4, cda: 5, W: 2.4, L: 8, H: 3, eng: 1, st: 3, Iw: 6, mu: 0.8, fd: 5.2 }, 2: { m: 1800, wf: 0.5, wb: 3, tw: 1.6, h: 0.72, R: 0.34, k: 1.7, cda: 1.4, W: 1.9, L: 5, H: 2, eng: 1, st: 1.4, Iw: 1.6 }, 3: { m: 1200, wf: 0.55, wb: 2.6, k: 1.6, cda: 0.7, W: 1.75, L: 4.4, H: 1.45, eng: 1, st: 1.1 } };
     akHp = (l) => Math.round(HP[l] * (CARP[vt] || CLSP[VT[vt].cls] || CLSP[3]).k);
@@ -27643,7 +27719,10 @@
       ls = 0,
       hrm = 0,
       realign = false,
-      lastZ = 0;
+      lastZ = 0,
+      airT = 0,
+      landV = 0,
+      pot = null;
     const mods = () => {
       try {
         return JSON.parse(akMod());
@@ -27665,15 +27744,15 @@
       o.m += (cargo ? 140 : 0) + (TRL ? 320 : 0) + 75;
       o.mu = (o.mu || 0.95) * (1 + 0.035 * (t.tr | 0));
       o.bk = 1 + 0.07 * (t.br | 0);
-      o.fs = (o.fs || 1.5) * (1 + 0.07 * (t.su | 0));
-      o.zt = (o.zt || 0.62) + 0.03 * (t.su | 0);
-      o.arb = 14000 * (1 + 0.22 * (t.su | 0));
+      o.fs = (o.fs || 1.3) * (1 + 0.07 * (t.su | 0));
+      o.zt = (o.zt || 0.6) + 0.03 * (t.su | 0);
+      o.arb = 9000 * (1 + 0.22 * (t.su | 0));
       o.h = (o.h || 0.54) + [0, -0.04, -0.07, 0.05][m.h | 0];
       o.clr = (o.clr == null ? 0.02 : o.clr) - [0, 0.12, 0.32][sp];
       o.cda += [0, 0.02, 0.06][sp] + (lost.includes("bumper") ? 0.05 : 0);
       if (u > 2) o.rl = (o.rl || 5700) + 250 * (u - 2);
       P = AKV.make(o);
-      B = { W: o.W, L: o.L, H: o.H, m: o.m, eng: o.eng, st: o.st, cz: o.L * (0.5 + (o.wf - 0.5) * 0.5) };
+      B = { W: o.W, L: o.L, H: o.H, m: o.m, eng: o.eng, st: o.st, cz: (vt === "canavar" ? 0.83 : vt === "emektar" ? 0.95 : (o.L - o.wb) * 0.45) + o.wb * o.wf };
     };
 
     /* ---------- yol: yükseklik, eğim, kıvrım, pürüz ---------- */
@@ -27889,9 +27968,25 @@
       const lp = (o, n, k) => o + (n - o) * Math.min(1, dt * k),
         dz = (v, d) => (Math.abs(v) < d ? 0 : v - Math.sign(v) * d);
       A.yaw = big ? S.psi : lp(A.yaw, S.psi, 9);
-      A.roll = lp(A.roll, cl(dz(S.ph, 0.008) * 0.45, -0.026, 0.026), 5);
+      A.roll = lp(A.roll, cl(dz(S.ph, 0.003) * 1.35, -0.085, 0.085), 11);
       A.pitch = 0;
-      A.hv = lp(A.hv || 0, cl(dz(S.z, 0.04), 0, 0.3), 14);
+      A.hv = 0;
+      /* arka taraf: frende kalkar, gazda çöker, tepede havalanır */
+      const rear = S.z - S.th * 1.9 * Math.cos(S.psi),
+        air = Math.max(0, S.z - 0.1);
+      A.bl = lp(A.bl, cl(air > 0 ? S.z : dz(rear, 0.004) * 1.5, -0.1, 1.2), air > 0 ? 30 : 13);
+      A.wl = lp(A.wl, air, 30);
+      if (air > 0.03) airT += dt;
+      else {
+        if (airT > 0.12 && landV > 0.8) {
+          shake = Math.max(shake, Math.min(0.5, landV * 0.12));
+          if (window.__sfx) window.__sfx.sfx("impact", Math.min(0.6, 0.15 + landV * 0.1), 0.75);
+          for (const sd of [-1, 1]) akEmit("dust", W / 2 + sd * W * 0.05, H * 0.93, W * 0.13, 0.9, 3, sd * 0.4);
+          if (landV > 3.4) dmg = Math.min(99, dmg + (landV - 3.4) * 3);
+        }
+        airT = 0;
+      }
+      landV = Math.max(0, -S.zv);
       /* model açısı ancak belirgin değişince bir adım atar: iki kare arasında gidip gelmez */
       {
         const q = -A.yaw / 0.13;
@@ -27899,6 +27994,11 @@
         else if (Math.abs(q - akYs) > 0.36) akYs = Math.max(-4, Math.min(4, Math.round(q * 2) / 2));
       }
       A.cam += ((big ? Math.sign(S.psi) * 0.3 : A.yaw) * (camMode === 1 ? 1 : 0.42) - A.cam) * Math.min(1, dt * (camMode === 1 ? 12 : 4.5));
+      /* kamera: hızlandıkça geride kalır, frende yaklaşır, yana kayışı yumuşak izler */
+      const cT = 1 + 0.11 * Math.min(1.2, Math.abs(S.vx) / 33.3) + cl(S.ax * 0.009, -0.045, 0.035);
+      akCd += (cT - akCd) * Math.min(1, dt * 2.2);
+      akCx += (px - akCx) * Math.min(1, dt * 5.5);
+      akCx = cl(akCx, px - 0.1, px + 0.1);
       A.lat = S.ay;
       const s = Math.max(...S.sl) * (Math.abs(S.vx) + Math.abs(S.vy) > 3 || S.thr > 0.5 ? 1 : 0);
       A.slip = Math.max(0, s - 0.8) * 0.7;
@@ -27914,7 +28014,11 @@
       S.gear = Math.max(1, g);
       S.d = px * LW2;
       realign = false;
-      akYs = AKT1.yaw = AKT1.roll = AKT1.pitch = AKT1.cam = AKT1.hv = 0;
+      akYs = AKT1.yaw = AKT1.roll = AKT1.pitch = AKT1.cam = AKT1.hv = AKT1.bl = AKT1.wl = 0;
+    };
+    /* çukur: teker içine düşer, süspansiyon karşılar */
+    akPot = () => {
+      pot = { z: pos / MZ + (P ? P.a : 1.2) + 0.2, y: Math.random() < 0.5 ? -0.7 : 0.7 };
     };
     akPhy = (dt) => {
       setup();
@@ -27979,6 +28083,7 @@
         ws = Math.max(S.sl[dr], S.sl[dr + 1]);
       /* yardım açıkken sürücü patinajda gazı kısar */
       if (drv < 2 && thr && !ZQ.hb) thr *= cl(1 - (ws - 1) * 1.1, 0.18, 1);
+      if (ZQ.hb && go) thr = Math.max(thr, 0.5);
       if (!go && !brk && v < 0.35 && !(ZQ.cr > 0)) brk = 0.6; /* durunca ayak frende */
       brk *= (has("brake") ? 0.45 : 1) * (1 - 0.5 * cl(((X2.pw || 0) - 0.6) / 0.4, 0, 1));
       if (Math.abs(S.psi) > 1.35 && !rev) {
@@ -28030,6 +28135,23 @@
       dl += toe + (has("steer") ? 0.012 : 0) + (fatigue > 85 ? (Math.sin(tt * 0.9) * 0.01 * (fatigue - 85)) / 15 : 0);
       dl = cl(dl, -0.6, 0.6);
 
+      /* --- el freni: arka tekerleri kilitler. Yardım açıkken sürücü kolu ayarlar ve ters direksiyonla açıyı tutar --- */
+      let hbk = ZQ.hb ? 1 : 0,
+        fast = false;
+      if (drv < 2 && !rev && v > 4 && (hbk || Math.abs(S.psi) > 0.24 || slide) && Math.abs(S.psi) < 1.35) {
+        const ang = Math.abs(st) > 0.05 ? st * (hbk ? 0.55 : 0.3) : 0,
+          beta = Math.atan2(S.vy, Math.max(2, Math.abs(S.vx)));
+        /* ön tekerler gidiş yönüne bakar, üstüne istenen açıya göre kırılır */
+        dl = beta + (ang - S.psi) * 1.5 - (S.r - kr * S.ds) * 0.34;
+        dl = cl(dl, -0.6, 0.6);
+        const dir = Math.sign(ang || S.psi),
+          /* burnun 0,35 sn sonra varacağı açı */
+          soon = (S.psi + (S.r - kr * S.ds) * 0.35) * dir - Math.abs(ang);
+        if (hbk && ang) hbk = cl(0.3 - soon * 2.6, 0, 1);
+        if (soon > -0.05) thr *= cl(1 - (soon + 0.05) * 2.4, 0, 1);
+        fast = true;
+        dT = S.d;
+      }
       /* --- duvarlar --- */
       const lo = (akGap(i0) !== 2 && !akX(i0) ? -0.98 : -2.2) * LW2,
         rs = akRail(i0),
@@ -28039,7 +28161,7 @@
         h = dt / n,
         pad = S.d > 1.1 * LW2,
         wind = ZQ.wD > 0 ? ZQ.wV * 11 : 0,
-        E = { slope: 0, kv: 0, kap: 0, hr: [0, 0, 0, 0], mu, cr, on: engOn && fuel > 0 && !X2.dead, thr, brk, hb: ZQ.hb, abs: X2.abs, pw, cd: 1, wind, man, dn: brk > 0, rl, tr: 4.5 * (X2.gs || 1) };
+        E = { slope: 0, kv: 0, kap: 0, hr: [0, 0, 0, 0], mu, cr, on: engOn && fuel > 0 && !X2.dead, thr, brk, hb: hbk, abs: X2.abs, pw, cd: 1, wind, man, dn: brk > 0, rl, tr: 4.5 * (X2.gs || 1) };
       let hitV = 0,
         hitS = 0,
         z = pos,
@@ -28067,7 +28189,7 @@
             S.shT = 0.16;
           }
         }
-        S.dl += cl(dl - S.dl, -h * 1.9, h * 1.9);
+        S.dl += cl(dl - S.dl, -h * (fast ? 5 : 1.9), h * (fast ? 5 : 1.9));
         const s = z / SL,
           mz = z / MZ,
           a = Ym(s - 1.8),
@@ -28075,9 +28197,15 @@
           c = Ym(s + 1.8),
           st1 = (1.8 * SL) / MZ;
         E.slope = cl(Math.atan((c - a) / (2 * st1)), -0.2, 0.2);
-        E.kv = cl(((a + c - 2 * b) / (st1 * st1)) * 0.5, -0.006, 0.009);
+        E.kv = cl(((a + c - 2 * b) / (st1 * st1)) * 0.8, -0.014, 0.012);
         E.kap = cAt(s) * KC;
-        for (let i = 0; i < 4; i++) E.hr[i] = rough(mz + P.X[i], S.d + P.Yw[i], cr[i] > 0.05);
+        for (let i = 0; i < 4; i++) {
+          E.hr[i] = rough(mz + P.X[i], S.d + P.Yw[i], cr[i] > 0.05);
+          if (pot && Math.abs(P.Yw[i] - pot.y) < 0.75) {
+            const u = (mz + P.X[i] - pot.z) / 0.8;
+            if (u > 0 && u < 1) E.hr[i] -= 0.1 * Math.sin(u * Math.PI);
+          }
+        }
         const ds = AKV.step(P, S, E, h);
         z += ds * MZ;
         if (S.d < lo) {
@@ -28171,10 +28299,33 @@
       carHit = function (c) {
         const v1 = Math.max(0, c.v || 0) / MZ,
           beh = c.z < pos,
+          /* kutular ne kadar iç içe: en sığ yön çarpma yönüdür */
+          dF = (pos + akMyL() - c.z) / 307,
+          dB = (c.z + akLn(c.t) - pos) / 307,
+          dS = (akMyW() + akWd(c.t)) / 2 - Math.abs(c.x - px) * LW2,
           rel = (S.ds - v1) * (beh ? -1 : 1);
+        if (dS < Math.min(dF, dB) && dS < 0.7) {
+          /* yandan temas: ikisi de yana itilir, hız az kaybolur */
+          const s = px >= c.x ? 1 : -1,
+            vn = Math.max(0, -S.dd * s);
+          S.d += s * Math.min(dS, 0.35) * 0.6;
+          c.x -= (s * Math.min(dS, 0.35) * 0.5) / LW2;
+          px = outP = S.d / LW2;
+          S.vy += s * vn * 0.85;
+          S.vx *= 1 - Math.min(0.05, vn * 0.012);
+          sync();
+          if (vn > 0.8 && tt - (c.akS || -9) > 0.5) {
+            c.akS = tt;
+            dmg = Math.min(100, dmg + vn * 1.4);
+            shake = Math.max(shake, 0.25);
+            if (window.__sfx) window.__sfx.sfx("impact", 0.4, 1.3);
+            akEmit("spark", W / 2 - s * W * 0.07, H * 0.84, W * 0.1, 1, 6);
+          }
+          return;
+        }
         if (rel <= 0.1) {
-          if (!beh) c.z = Math.max(c.z, pos + SL * 0.95);
-          else c.z = Math.min(c.z, pos - SL * 0.95);
+          if (!beh) c.z = Math.max(c.z, pos + akMyL());
+          else c.z = Math.min(c.z, pos - akLn(c.t));
           return;
         }
         const s0 = speed,
@@ -28199,11 +28350,22 @@
         if (!R) return;
         c.v = Math.max(0, R.v2 * MZ);
         if (c.wreck && !w0) c.wt = 0;
-        c.z = beh ? Math.min(c.z, pos - SL * 0.95) : Math.max(c.z, pos + SL * 0.95);
+        c.z = beh ? Math.min(c.z, pos - akLn(c.t)) : Math.max(c.z, pos + akMyL());
         c.bt = 0.8;
       };
     }
     startSpin = function () {};
+    /* çarpışma kutuları: çizilen araçla aynı boy ve en (metre -> yol birimi) */
+    const LN = { bus: 10, coach: 10.5, truck: 9, tanker: 9, garbage: 7.5, fire: 8, van: 5, minibus: 5.8, ambulance: 5.8, pickup: 5.2, suv: 4.7, hatch: 3.9, tosba: 3.7 },
+      WD = { bus: 2.5, coach: 2.5, truck: 2.45, tanker: 2.45, garbage: 2.4, fire: 2.4, van: 1.95, minibus: 2.1, ambulance: 2.1, pickup: 1.85, suv: 1.85 };
+    akLn = (t) => (LN[t] || 4.35) * 307 * 0.96;
+    akWd = (t) => WD[t] || 1.7;
+    akMyL = () => {
+      if (foot) return SL * 0.9;
+      setup();
+      return B.L * 307 * 0.96;
+    };
+    akMyW = () => (foot ? 0.5 : B ? B.W : 1.6);
     akRear = (k) => {
       const D = dfOf();
       return !D || Math.hypot(nd(D, k ? 3 : 0, 1, 0, 0), nd(D, k ? 3 : 0, 1, 0, 2)) > 0.2;
@@ -28227,6 +28389,9 @@
         if (dmg < dm1 - 4 || dmg > dm1) dm1 = dmg;
         if (foot || fy || G.dataset.s) {
           akYs = AKT1.yaw = AKT1.roll = AKT1.pitch = AKT1.cam = AKT1.hv = 0;
+          AKT1.bl = AKT1.wl = 0;
+          akCd = 1;
+          akCx = px;
           if (foot || fy) ((outS = -1), (lastZ = -1e9));
         }
         /* düşen parçalar yolda sürtünerek durur */
@@ -28365,6 +28530,73 @@
       if (R && Math.floor(R.z / SL) === i) man(R.k, a.sx + R.x * w, Yg, w, R.gone ? "t" : "w");
       if (out && Math.floor(out.z / SL) === i) man(out.k, a.sx + out.x * w, Yg, w, "o");
     };
+  }
+  /* ===== v103: sade sürüş ekranı, akıcılık ayarı, anlamsız başarımların temizliği ===== */
+  {
+    const root = document.getElementById("ak"),
+      tr = root.querySelector(".ak-tr"),
+      sp = root.querySelector(".ak-spd"),
+      m = document.createElement("button");
+    m.dataset.h = "more";
+    m.setAttribute("aria-label", LANG === "en" ? "More" : "Diğer");
+    m.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>';
+    tr.insertBefore(m, tr.firstChild);
+    m.addEventListener("click", (e) => {
+      e.stopPropagation();
+      G.classList.toggle("h-more");
+    });
+    const rp = document.createElement("div");
+    rp.className = "ak-rpm";
+    rp.innerHTML = "<u></u>";
+    sp.insertBefore(rp, sp.querySelector(".ak-bar"));
+    const ru = rp.firstChild;
+    let r1 = -1;
+    setInterval(() => {
+      if (!play) return;
+      const r = Math.round((engOn ? cl01((ZQ.rpm * 5 + 0.8) / 6.2) : 0) * 100);
+      if (r !== r1) {
+        r1 = r;
+        ru.style.transform = "scaleX(" + r / 100 + ")";
+        rp.classList.toggle("hi", r > 85);
+      }
+      G.classList.toggle("h-mv", speed > MS * 0.1 && !rev);
+      G.classList.toggle("h-st", speed > MS * 0.03);
+      G.classList.toggle("h-on", engOn);
+    }, 90);
+    function cl01(v) {
+      return Math.max(0, Math.min(1, v));
+    }
+    /* çözünürlük kendini ayarlar: kare süresi uzarsa azıcık düşer, rahatsa geri çıkar */
+    {
+      let l = 0,
+        a = 0,
+        n = 0,
+        ok = 0;
+      const tick = (t) => {
+        requestAnimationFrame(tick);
+        const d = t - l;
+        l = t;
+        if (!play || G.dataset.s || document.hidden || d > 250 || d <= 0) return;
+        a += d;
+        if (++n < 90) return;
+        const f = a / n;
+        a = n = 0;
+        if (f > 20.5 && akRk < 1.5) {
+          akRk = Math.min(1.5, akRk * 1.16);
+          ok = 0;
+          rs();
+        } else if (f < 17.4 && akRk > 1 && ++ok > 12) {
+          akRk = Math.max(1, akRk / 1.1);
+          ok = 0;
+          rs();
+        }
+      };
+      requestAnimationFrame(tick);
+      window.__rk = () => akRk;
+    }
+    /* oyunda artık yeri olmayan başarımlar */
+    const OLD = /^(a4|a8|b[1-9]|b1[0-2]|b1[5-9]|b20|b24|b27)$/;
+    for (let i = AC.length - 1; i >= 0; i--) if (OLD.test(AC[i].id)) AC.splice(i, 1);
   }
 
   let last = 0;
